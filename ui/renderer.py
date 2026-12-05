@@ -221,8 +221,13 @@ class Renderer:
                 y += 18
 
         elif active == "processes":
-            processes = state.extra.get("processes", [])
-            self._text(f"{len(processes)} processes", (inner.x + 10, y), "small", self.theme.success)
+            processes = state.extra.get("processes_filtered", state.extra.get("processes", []))
+            process_filter = state.extra.get("process_filter", "")
+            process_sort = state.extra.get("process_sort", "pid")
+            self._text(f"{len(processes)} processes | / filter | S sort: {process_sort}", (inner.x + 10, y), "small", self.theme.success)
+            y += 16
+            if process_filter:
+                self._text("Filter: " + process_filter, (inner.x + 10, y), "small", self.theme.primary)
             y += 22
             for process in processes[:12]:
                 self._text(f"{process.pid:<7} {process.user:<10} {process.name}", (inner.x + 10, y), "small", self.theme.text)
@@ -261,6 +266,24 @@ class Renderer:
                 self._text(f"{name}: DOWN {down:.1f} KiB/s  UP {up:.1f} KiB/s",
                            (inner.x + 10, y), "small", self.theme.text)
                 y += 18
+            graph_y = max(inner.y + inner.height - 80, y)
+            graph_width = max(20, (inner.width - 30) // 2)
+            draw_history(
+                self.pygame, self.screen, self.theme,
+                Rect(inner.x + 10, graph_y, graph_width, 60),
+                state.extra.get("network_download_history", []),
+                self.theme.primary,
+                minimum=0.0,
+                maximum=max(1.0, max(state.extra.get("network_download_history", [1.0]))),
+            )
+            draw_history(
+                self.pygame, self.screen, self.theme,
+                Rect(inner.x + 20 + graph_width, graph_y, graph_width, 60),
+                state.extra.get("network_upload_history", []),
+                self.theme.secondary,
+                minimum=0.0,
+                maximum=max(1.0, max(state.extra.get("network_upload_history", [1.0]))),
+            )
 
         elif active == "battery":
             battery = state.extra.get("battery") or {}
@@ -281,6 +304,15 @@ class Renderer:
                 self._text(f"{sensor['name']}: {sensor['temperature_c']:.1f} C",
                            (inner.x + 10, y), "small", self.theme.text)
                 y += 16
+            graph_y = max(inner.y + inner.height - 80, y)
+            draw_history(
+                self.pygame, self.screen, self.theme,
+                Rect(inner.x + 10, graph_y, inner.width - 20, 60),
+                state.extra.get("battery_history", []),
+                self.theme.success,
+                minimum=0.0,
+                maximum=100.0,
+            )
 
         elif active == "packages":
             packages = state.extra.get("packages", [])
@@ -308,7 +340,8 @@ class Renderer:
 
         elif active == "mirror":
             scrcpy = getattr(state, "scrcpy_available", False)
-            self._text("SCRCPY MIRROR: NOT STARTED", (inner.x + 10, y), "small", self.theme.warning)
+            status = state.extra.get("mirroring_status", "UNAVAILABLE")
+            self._text("SCRCPY MIRROR: " + status, (inner.x + 10, y), "small", self.theme.warning)
             y += 20
             self._text("Live decoding is not claimed until real-device validation.", (inner.x + 10, y), "small", self.theme.text)
             y += 20

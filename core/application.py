@@ -15,6 +15,7 @@ from monitoring.processes import parse_ps
 from monitoring.thermal import parse_thermal_dump
 from monitoring.storage import parse_df
 from monitoring.history import History
+from mirroring.manager import detect_mirroring_capability
 from core.state import ConnectionState
 from core.scheduler import Scheduler
 from core.environment import detect_environment, missing_dependencies
@@ -50,16 +51,24 @@ class Application:
         self._ram_history = History(300)
         self._confirmation_package: str | None = None
         self.state.extra["scrcpy_available"] = bool(self.environment.scrcpy_path)
+        mirroring = detect_mirroring_capability()
+        self.state.extra["mirroring_status"] = mirroring.status()
         self._processes = []
         self._packages = []
         self._filesystem_entries = []
         self._filesystem_path = "/sdcard"
         self._filesystem_index = 0
         self._package_filter = ""
+        self._process_filter = ""
+        self._process_sort = "pid"
         self._pairing_input = ""
         self._pairing_mode = False
         self._auto_connect_attempted = False
         self._last_auto_connect = 0.0
+        self._network_download_history = History(300)
+        self._network_upload_history = History(300)
+        self._battery_history = History(300)
+        self._thermal_history = History(300)
 
     def run(self) -> int:
         self.logger.info(
@@ -226,6 +235,27 @@ class Application:
         if memory and memory.get("used_percent") is not None:
             self._ram_history.append(float(memory["used_percent"]))
             self.state.extra["ram_history"] = self._ram_history.snapshot()
+        network = payload.get("network") or {}
+        download = sum(float(values["download_bps"]) for values in network.values()) / 1024.0
+        upload = sum(float(values["upload_bps"]) for values in network.values()) / 1024.0
+        self._network_download_history.append(download)
+        self._network_upload_history.append(upload)
+        self.state.extra["network_download_history"] = self._network_download_history.snapshot()
+        self.state.extra["network_upload_history"] = self._network_upload_history.snapshot()
+        battery = payload.get("battery") or {}
+        if battery.get("level") is not None:
+            self._battery_history.append(float(battery["level"]))
+            self.state.extra["battery_history"] = self._battery_history.snapshot()
+        thermal = payload.get("thermal") or []
+        if thermal:
+            temperatures = [
+                float(sensor["temperature_c"])
+                for sensor in thermal
+                if sensor.get("temperature_c") is not None
+            ]
+            if temperatures:
+                self._thermal_history.append(max(temperatures))
+                self.state.extra["thermal_history"] = self._thermal_history.snapshot()
 
         selected = payload.get("selected")
         if selected and (
@@ -268,6 +298,28 @@ class Application:
                 self._active_panel = "device"
             elif event.key == pygame.K_F3:
                 self._active_panel = "processes"
+            elif self._active_panel == "processes" and event.key == pygame.K_SLASH:
+                self._process_filter = ""
+                self.state.extra["process_filter"] = ""
+            elif self._active_panel == "processes" and event.key == pygame.K_s:
+                self._process_sort = "name" if self._process_sort == "pid" else "pid"
+                self.state.extra["process_sort"] = self._process_sort
+            elif self._active_panel == "processes" and event.unicode:
+                self._process_filter += event.unicode
+                processes = self.state.extra.get("processes", [])
+                needle = self._process_filter.lower()
+                filtered = [
+                    process for process in processes
+                    if not needle or needle in process.name.lower()
+                    or needle in str(process.pid)
+                    or needle in str(process.user).lower()
+                ]
+                if self._process_sort == "name":
+                    filtered.sort(key=lambda process: process.name.lower())
+                else:
+                    filtered.sort(key=lambda process: process.pid)
+                self.state.extra["processes_filtered"] = filtered
+                self.state.extra["process_filter"] = self._process_filter
             elif event.key == pygame.K_F4:
                 self._active_panel = "terminal"
             elif event.key == pygame.K_F5:

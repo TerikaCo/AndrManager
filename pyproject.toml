@@ -1,0 +1,18 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "android-dex"
+version = "0.1.0"
+description = "A Pygame and ADB Android device command center"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = ["pygame>=2.6,<3"]
+
+[project.optional-dependencies]
+test = ["pytest>=8,<10"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+python_files = ["test_*.py"]

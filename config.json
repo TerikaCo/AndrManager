@@ -1,0 +1,37 @@
+{
+  "application": {
+    "name": "ANDROID-DEX",
+    "fps_limit": 60,
+    "fullscreen": false,
+    "vsync": true
+  },
+  "theme": {
+    "name": "edex-cyan",
+    "background": "#05090B",
+    "panel": "#091216",
+    "primary": "#00E5FF",
+    "secondary": "#00BFA5"
+  },
+  "monitoring": {
+    "cpu_interval": 1.0,
+    "ram_interval": 2.0,
+    "network_interval": 1.0,
+    "battery_interval": 5.0,
+    "thermal_interval": 3.0,
+    "process_interval": 3.0
+  },
+  "mirror": {
+    "enabled": true,
+    "target_fps": 30,
+    "max_width": 1080,
+    "bitrate": 4000000
+  },
+  "connection": {
+    "auto_reconnect": true,
+    "default_transport": "wireless"
+  },
+  "layout": {
+    "minimum_width": 800,
+    "minimum_height": 600
+  }
+}

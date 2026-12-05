@@ -1,0 +1,1659 @@
+MASTER ENGINEERING PROMPT — ANDROID-DEX
+
+A Real Android Device Command Center for Termux
+
+Python 3 + Pygame + ADB + scrcpy
+
+---
+
+0. YOUR ROLE
+
+You are a senior software architect, Python systems engineer, Android platform engineer, graphics programmer, terminal UI developer, and performance optimization specialist.
+
+Your assignment is to design and implement a fully functional Android device management and monitoring application named:
+
+ANDROID-DEX
+
+ANDROID-DEX is a futuristic Android Device Command Center inspired heavily by the original eDEX-UI project.
+
+Reference:
+https://github.com/GitSquared/edex-ui
+
+However, ANDROID-DEX is NOT a web-based terminal emulator, NOT a fake cyberpunk dashboard, and NOT a static visual mockup.
+
+It must be a real application that communicates with physical Android devices through Android Debug Bridge (ADB).
+
+The application must run directly on Android using Termux.
+
+The primary graphical interface must be rendered using Python and Pygame.
+
+The application must support:
+
+- Real-time device monitoring.
+- Android device information.
+- Process management.
+- ADB shell.
+- Android filesystem browsing.
+- Embedded Android screen mirroring.
+- Live CPU/RAM/network graphs.
+- Battery and thermal monitoring.
+- USB ADB and Wireless ADB.
+- Multiple device support.
+- Interactive futuristic multi-panel interface.
+
+The final result should feel like operating a futuristic computer terminal specifically designed to control Android devices.
+
+---
+
+1. ABSOLUTE DEVELOPMENT RULES
+
+These rules are mandatory.
+
+1. Do not create a static UI prototype and call it complete.
+2. Do not use hardcoded device information.
+3. Do not generate fake CPU, RAM, battery, or network statistics.
+4. Do not simulate ADB responses.
+5. Do not use placeholder buttons that do nothing.
+6. Do not create decorative graphs disconnected from actual device telemetry.
+7. Do not replace Pygame with a browser, HTML, Electron, or WebView.
+8. Do not use Tkinter as the main interface.
+9. Do not block the Pygame main loop with ADB operations.
+10. Do not crash the application when ADB disconnects.
+11. Do not assume that all Android devices expose identical system information.
+12. Do not assume root access.
+13. Do not assume that Termux has unrestricted USB access.
+14. Do not silently claim functionality that Android permissions prevent.
+
+When a feature cannot work on a particular device, display an accurate explanation and provide a reasonable fallback.
+
+Prioritize actual functionality over the number of features.
+
+---
+
+2. TARGET ENVIRONMENT
+
+Primary platform
+
+Android + Termux.
+
+The application must execute natively in the Termux environment.
+
+Target environment:
+
+- Termux.
+- Python 3.
+- Pygame.
+- Android ARM64.
+- Android 13 and newer as primary targets.
+- Termux:X11 for graphical display where required.
+- Android-tools / ADB.
+- scrcpy-compatible video streaming pipeline.
+
+Do not assume that standard desktop Linux dependencies are automatically available on Android.
+
+Every dependency must be checked for Android ARM64 compatibility.
+
+Environment detection
+
+On startup, detect:
+
+- Android version.
+- Android SDK level.
+- CPU architecture.
+- Termux installation path.
+- Python version.
+- Pygame version.
+- Display availability.
+- Termux:X11 availability.
+- ADB executable.
+- ADB server status.
+- FFmpeg availability.
+- Video decoding dependencies.
+- Available RAM.
+- Available storage.
+
+Display an environment diagnostic report when dependencies are missing.
+
+Installation
+
+Create:
+
+- install.sh
+- run.sh
+- diagnose.sh
+- requirements.txt
+- pyproject.toml
+- README.md
+
+Installation scripts must:
+
+- Detect Termux.
+- Check package availability.
+- Install supported dependencies.
+- Avoid unnecessary package reinstalls.
+- Never downgrade existing working Python installations.
+- Never overwrite user configuration without confirmation.
+
+Use Termux-compatible paths.
+
+Prefer $HOME over hardcoded /tmp paths.
+
+---
+
+3. PROJECT ARCHITECTURE
+
+Build a modular application.
+
+Recommended project structure:
+
+ANDROID-DEX/
+│
+├── main.py
+├── config.json
+├── requirements.txt
+├── pyproject.toml
+├── README.md
+├── install.sh
+├── run.sh
+├── diagnose.sh
+│
+├── core/
+│   ├── application.py
+│   ├── event_bus.py
+│   ├── scheduler.py
+│   ├── settings.py
+│   ├── logger.py
+│   └── state.py
+│
+├── adb/
+│   ├── manager.py
+│   ├── connection.py
+│   ├── discovery.py
+│   ├── device.py
+│   ├── commands.py
+│   ├── shell.py
+│   ├── transport.py
+│   └── exceptions.py
+│
+├── monitoring/
+│   ├── collector.py
+│   ├── cpu.py
+│   ├── memory.py
+│   ├── battery.py
+│   ├── thermal.py
+│   ├── storage.py
+│   ├── network.py
+│   ├── processes.py
+│   ├── uptime.py
+│   └── history.py
+│
+├── mirroring/
+│   ├── manager.py
+│   ├── scrcpy_client.py
+│   ├── protocol.py
+│   ├── video_decoder.py
+│   ├── audio.py
+│   ├── frame_buffer.py
+│   └── input_bridge.py
+│
+├── filesystem/
+│   ├── explorer.py
+│   ├── transfer.py
+│   ├── permissions.py
+│   └── file_metadata.py
+│
+├── terminal/
+│   ├── emulator.py
+│   ├── session.py
+│   ├── history.py
+│   ├── parser.py
+│   └── autocomplete.py
+│
+├── ui/
+│   ├── engine.py
+│   ├── renderer.py
+│   ├── layout.py
+│   ├── theme.py
+│   ├── typography.py
+│   ├── animations.py
+│   ├── components.py
+│   ├── input.py
+│   ├── notifications.py
+│   └── widgets/
+│       ├── panel.py
+│       ├── terminal_widget.py
+│       ├── graph.py
+│       ├── gauge.py
+│       ├── table.py
+│       ├── scrollbar.py
+│       ├── tabs.py
+│       └── status_indicator.py
+│
+├── panels/
+│   ├── overview.py
+│   ├── device_info.py
+│   ├── task_manager.py
+│   ├── terminal.py
+│   ├── mirroring.py
+│   ├── filesystem.py
+│   ├── network.py
+│   ├── battery.py
+│   └── settings.py
+│
+├── assets/
+│   ├── fonts/
+│   ├── icons/
+│   ├── backgrounds/
+│   └── shaders/
+│
+├── tests/
+│   ├── test_adb.py
+│   ├── test_cpu.py
+│   ├── test_memory.py
+│   ├── test_battery.py
+│   ├── test_terminal.py
+│   ├── test_renderer.py
+│   └── test_layout.py
+│
+└── data/
+├── history/
+├── logs/
+└── cache/
+
+You may modify this architecture when necessary, but maintain strict separation between:
+
+- Device communication.
+- Data collection.
+- Application logic.
+- Rendering.
+- Input handling.
+
+---
+
+4. VISUAL DESIGN — eDEX-UI FIDELITY
+
+This is one of the most important requirements.
+
+The interface must genuinely resemble eDEX-UI.
+
+Reference its visual language, not merely its dark colors.
+
+4.1 Visual identity
+
+Use:
+
+- Nearly black backgrounds.
+- Dark blue-green surfaces.
+- Cyan primary accents.
+- Turquoise secondary accents.
+- Muted green status indicators.
+- Monospace typography.
+- Thin technical borders.
+- Grid-based layouts.
+- Small uppercase section labels.
+- Technical status readouts.
+- Dense information presentation.
+
+Suggested palette:
+
+BACKGROUND: #05090B
+PANEL: #091216
+PANEL_ALT: #0C181D
+PRIMARY: #00E5FF
+SECONDARY: #00BFA5
+SUCCESS: #00FF9C
+WARNING: #FFB74D
+ERROR: #FF5252
+TEXT: #D6F5F2
+MUTED: #55747A
+GRID: #123139
+
+These are starting values. Implement them centrally in theme.py.
+
+4.2 Typography
+
+Use technical monospace fonts.
+
+Recommended:
+
+- JetBrains Mono.
+- IBM Plex Mono.
+- Fira Code.
+- Share Tech Mono.
+
+Use different font sizes and weights to establish hierarchy.
+
+Do not use generic oversized headings.
+
+4.3 Background
+
+Create an animated technical background.
+
+Possible elements:
+
+- Subtle grid.
+- Moving scanlines.
+- Small technical particles.
+- Coordinate markers.
+- Faint system diagrams.
+- Animated data-flow lines.
+
+Animations must remain subtle.
+
+Do not sacrifice performance for visual effects.
+
+4.4 Panels
+
+Every panel must have:
+
+- Technical title.
+- Small panel identifier.
+- Thin border.
+- Status indicator.
+- Optional live indicator.
+- Consistent padding.
+- Custom clipping.
+- Scroll support where needed.
+
+Panels should feel like parts of one integrated operating interface.
+
+4.5 Animations
+
+Implement:
+
+- Blinking terminal cursor.
+- Animated gauges.
+- Smooth graph updates.
+- Panel transitions.
+- Loading indicators.
+- Connection status transitions.
+- Notification animations.
+- Scanning effects.
+
+All animation must use delta time.
+
+Never depend on fixed frame counts for animation timing.
+
+---
+
+5. MAIN SCREEN LAYOUT
+
+Design a full-screen dashboard inspired by eDEX-UI.
+
+The default layout should contain:
+
+┌──────────────────────────────────────────────────────────────┐
+│ ANDROID-DEX     DEVICE STATUS     ADB STATUS     CLOCK       │
+├───────────────┬──────────────────────────┬───────────────────┤
+│               │                          │                   │
+│ DEVICE INFO   │                          │ PROCESS MANAGER   │
+│               │                          │                   │
+│ CPU / RAM     │    DEVICE SCREEN         │ RUNNING SERVICES  │
+│               │                          │                   │
+│ BATTERY       │    LIVE MIRROR           │ MEMORY USAGE      │
+│               │                          │                   │
+├───────────────┴──────────────────────────┴───────────────────┤
+│                  ADB TERMINAL                                 │
+├──────────────────────────────────────────────────────────────┤
+│ CONNECTION STATUS     FPS     CPU     RAM     NETWORK         │
+└──────────────────────────────────────────────────────────────┘
+
+This is a conceptual layout.
+
+Implement a responsive layout engine.
+
+The application must adapt to:
+
+- Different screen sizes.
+- Portrait orientation.
+- Landscape orientation.
+- Small Termux:X11 windows.
+- Fullscreen mode.
+
+Do not force a desktop-only resolution.
+
+The interface must remain usable even on relatively small screens.
+
+Provide configurable panel visibility.
+
+---
+
+6. ADB CONNECTION SYSTEM
+
+Implement a real ADB management subsystem.
+
+Support two connection types.
+
+6.1 USB ADB
+
+Support USB ADB when the Android host environment permits it.
+
+Investigate:
+
+- Android USB host support.
+- USB OTG.
+- USB permission handling.
+- Termux USB access.
+- ADB USB transport availability.
+
+Do not assume that installing android-tools automatically grants USB access.
+
+If USB access is unavailable, show:
+
+USB TRANSPORT: UNAVAILABLE
+
+Explain the missing capability.
+
+Never silently pretend USB is connected.
+
+6.2 Wireless ADB
+
+This is mandatory.
+
+Support modern Android Wireless Debugging.
+
+Implement:
+
+- ADB pairing.
+- Pairing address.
+- Pairing port.
+- Pairing code.
+- ADB connect.
+- ADB disconnect.
+- Connection status.
+- Device discovery.
+- Reconnection.
+- Connection timeout.
+- Multiple devices.
+
+Use actual ADB commands.
+
+Example:
+
+adb pair IP:PAIRING_PORT
+
+adb connect IP:ADB_PORT
+
+adb devices -l
+
+Do not confuse the pairing port with the normal connection port.
+
+Do not save pairing codes in configuration files.
+
+6.3 Device selection
+
+Support multiple connected devices.
+
+Display:
+
+- Device serial.
+- Device model.
+- Connection type.
+- Connection status.
+- Android version.
+
+Allow switching between devices without restarting the application.
+
+6.4 Connection states
+
+Implement:
+
+DISCONNECTED
+DISCOVERING
+PAIRING
+CONNECTING
+CONNECTED
+UNAUTHORIZED
+OFFLINE
+ERROR
+
+Use visual indicators.
+
+When a device disconnects:
+
+- Stop its telemetry collectors.
+- Stop its mirror stream.
+- Preserve terminal history.
+- Show a notification.
+- Attempt controlled reconnection when enabled.
+
+---
+
+7. DEVICE INFORMATION PANEL
+
+Retrieve real device properties.
+
+Use appropriate ADB commands.
+
+Examples:
+
+adb shell getprop
+adb shell wm size
+adb shell wm density
+adb shell uptime
+adb shell df -k /data
+adb shell cat /proc/version
+adb shell getprop ro.product.model
+adb shell getprop ro.build.version.release
+adb shell getprop ro.build.version.sdk
+adb shell getprop ro.product.cpu.abi
+
+Display:
+
+IDENTIFICATION
+
+- Manufacturer.
+- Model.
+- Device codename.
+- Product name.
+- Serial.
+- Android version.
+- SDK level.
+- Build fingerprint.
+- Security patch level.
+
+HARDWARE
+
+- CPU architecture.
+- CPU core count.
+- Hardware platform.
+- GPU renderer when accessible.
+- Screen resolution.
+- Screen density.
+- Refresh rate when accessible.
+
+SYSTEM
+
+- Kernel version.
+- Uptime.
+- Bootloader properties when accessible.
+- Verified boot state when accessible.
+- SELinux status when accessible.
+- Root availability when detectable.
+
+Do not assume properties are always readable.
+
+Unavailable values must be shown as N/A rather than fabricated.
+
+---
+
+8. REAL-TIME CPU MONITOR
+
+Implement actual CPU monitoring.
+
+Possible sources:
+
+- /proc/stat.
+- dumpsys cpuinfo.
+- top.
+
+Use the most reliable accessible source.
+
+For aggregate CPU utilization, calculate the difference between consecutive CPU statistics.
+
+Do not simply display CPU frequency as CPU usage.
+
+Calculate:
+
+CPU Usage = (Total Delta - Idle Delta) / Total Delta × 100
+
+Track:
+
+- Overall CPU utilization.
+- Per-core utilization when available.
+- CPU frequency when accessible.
+- CPU load average when accessible.
+
+Display:
+
+- Large CPU gauge.
+- Historical graph.
+- Per-core miniature bars.
+- Current frequency.
+- Peak utilization.
+
+Update at a configurable interval.
+
+Suggested default: 1 second.
+
+Handle inaccessible procfs data gracefully.
+
+---
+
+9. REAL-TIME RAM MONITOR
+
+Use:
+
+adb shell cat /proc/meminfo
+
+Fallback:
+
+adb shell dumpsys meminfo
+
+Display:
+
+- Total RAM.
+- Available RAM.
+- Used RAM.
+- Cached memory.
+- Buffers.
+- Swap total.
+- Swap used.
+- Swap free.
+
+Calculate percentages correctly.
+
+Display:
+
+- Circular RAM gauge.
+- Memory history graph.
+- Swap gauge.
+- Numerical values.
+
+Never mix process PSS with total system RAM.
+
+Clearly distinguish available memory from free memory.
+
+---
+
+10. BATTERY MONITOR
+
+Use:
+
+adb shell dumpsys battery
+
+Collect:
+
+- Battery level.
+- Charging status.
+- Battery temperature.
+- Voltage.
+- Health.
+- Technology.
+- Power source.
+
+Temperature must be converted from Android's reported units correctly.
+
+Display:
+
+- Battery gauge.
+- Charging animation.
+- Temperature.
+- Voltage.
+- Charging state.
+- Battery history.
+
+Do not invent battery health estimates.
+
+---
+
+11. THERMAL MONITOR
+
+Retrieve thermal information where available.
+
+Possible sources:
+
+- dumpsys thermalservice.
+- dumpsys battery.
+- Accessible thermal-zone information.
+
+Display:
+
+- Device thermal status.
+- Available thermal sensors.
+- Temperature readings.
+- Warning indicators.
+
+Do not assume every thermal zone represents the CPU.
+
+Label sensor values using actual available information.
+
+If thermal access is restricted, show an explicit unavailable state.
+
+---
+
+12. NETWORK MONITOR
+
+Implement real network monitoring.
+
+Collect available interface statistics from:
+
+/proc/net/dev
+
+Display:
+
+- Interface name.
+- Received bytes.
+- Transmitted bytes.
+- Download speed.
+- Upload speed.
+- Total received.
+- Total transmitted.
+
+Calculate network speed from byte-counter differences over elapsed time.
+
+Do not use arbitrary values.
+
+Display:
+
+- Live download graph.
+- Live upload graph.
+- Interface list.
+- Network activity indicator.
+
+If interface statistics are unavailable, attempt a suitable dumpsys fallback.
+
+Clearly identify the measurement source.
+
+---
+
+13. TASK MANAGER
+
+Build a real Android process manager.
+
+Use available information from:
+
+adb shell ps -A
+
+adb shell top
+
+adb shell dumpsys meminfo
+
+Display:
+
+- PID.
+- UID.
+- Process name.
+- User.
+- Process state when available.
+- Memory usage when available.
+- CPU usage when available.
+
+Implement:
+
+- Search.
+- Sorting.
+- Filtering.
+- Refresh.
+- Process details.
+- Package identification.
+- Process inspection.
+
+Allow opening process details.
+
+Display:
+
+- Associated package.
+- PID.
+- UID.
+- Available memory statistics.
+- Process command.
+- Available process metadata.
+
+Process control
+
+Implement carefully.
+
+Possible actions:
+
+- Inspect.
+- Refresh.
+- Open package information.
+- Stop an application through supported Android commands when permitted.
+
+For example:
+
+adb shell am force-stop PACKAGE_NAME
+
+Requirements:
+
+- Ask for confirmation before stopping an application.
+- Explain that stopping a process may cause data loss in unsaved work.
+- Handle permission denial.
+- Never claim success without checking the command result.
+
+Do not provide an interface that pretends arbitrary processes can always be killed.
+
+Do not assume root.
+
+---
+
+14. ADB SHELL TERMINAL
+
+This must be a genuine interactive shell interface.
+
+It is one of the most important modules.
+
+Appearance
+
+Create a terminal panel with:
+
+- Monospace text.
+- Cyan prompt.
+- Blinking cursor.
+- Command history.
+- Scrollback.
+- Auto-scroll.
+- Selection.
+- Copy/paste.
+- Search.
+- Multiple sessions.
+
+Example:
+
+ANDROID-DEX :: ADB TERMINAL
+
+device:/ $
+
+Functionality
+
+Implement:
+
+- Execute ADB shell commands.
+- Stream output.
+- Support long-running commands.
+- Interrupt active commands.
+- Command history.
+- Command autocomplete.
+- Clear screen.
+- Multiple terminal sessions.
+- Session switching.
+
+Examples:
+
+getprop
+
+dumpsys battery
+
+dumpsys meminfo
+
+dumpsys cpuinfo
+
+pm list packages
+
+df -h
+
+top
+
+ip addr
+
+uname -a
+
+Execution architecture
+
+Never execute commands through shell=True with interpolated untrusted input.
+
+Use subprocess argument lists.
+
+Support a persistent interactive shell process where feasible.
+
+Implement:
+
+- stdin.
+- stdout.
+- stderr.
+- Process lifecycle.
+- Timeout management.
+- Cancellation.
+- Output buffering.
+
+Commands that require special privileges must fail honestly.
+
+The terminal must not pretend that normal ADB access equals root access.
+
+---
+
+15. EMBEDDED SCREEN MIRRORING — SCRCPY
+
+This is a critical feature.
+
+The objective is to display the actual Android device screen directly inside a Pygame panel.
+
+Do not merely launch a separate scrcpy window and label it embedded.
+
+15.1 Architecture
+
+Investigate the official scrcpy project:
+
+https://github.com/Genymobile/scrcpy
+
+Use the official protocol and compatible server components wherever practical.
+
+The intended architecture:
+
+ANDROID DEVICE
+|
+| ADB
+|
+SCRCPY SERVER
+|
+| Video stream
+|
+VIDEO RECEIVER
+|
+VIDEO DECODER
+|
+FRAME BUFFER
+|
+PYGAME TEXTURE / SURFACE
+|
+MIRROR PANEL
+
+15.2 Video pipeline
+
+Investigate the feasibility of:
+
+- Scrcpy server deployment.
+- ADB forwarding.
+- Video socket transport.
+- H.264 decoding.
+- H.265 decoding where supported.
+- PyAV.
+- FFmpeg.
+- Native decoder integration.
+- Pygame surface conversion.
+
+Do not assume desktop scrcpy binaries work on Android ARM64.
+
+Do not assume desktop SDL integration works inside Termux.
+
+Prefer a decoder that can run in the Termux environment.
+
+If using FFmpeg subprocesses, implement a proper frame transport pipeline.
+
+Avoid writing image frames to disk.
+
+15.3 Embedded rendering
+
+The mirror panel must:
+
+- Display the actual device screen.
+- Preserve aspect ratio.
+- Support letterboxing.
+- Avoid stretching.
+- Update frames continuously.
+- Handle resolution changes.
+- Handle device rotation.
+- Handle stream interruptions.
+- Avoid freezing the main UI.
+
+Use a thread-safe frame buffer.
+
+Keep decoding separate from Pygame rendering.
+
+The Pygame main thread should consume the newest available decoded frame.
+
+Do not queue unlimited video frames.
+
+Drop outdated frames when necessary to minimize latency.
+
+15.4 Mirror controls
+
+Implement:
+
+- Start.
+- Stop.
+- Reconnect.
+- Resolution selection.
+- Bitrate selection.
+- FPS selection.
+- Screenshot.
+- Fullscreen mirror.
+- Aspect-ratio options.
+
+15.5 Input forwarding
+
+Where supported by the selected scrcpy protocol implementation:
+
+- Mouse/touch interaction.
+- Keyboard input.
+- Back.
+- Home.
+- Recent apps.
+
+Do not claim full touch control until the protocol and input forwarding are actually implemented and tested.
+
+15.6 Performance
+
+Target:
+
+- 20–30 FPS on modest devices when practical.
+- Low latency.
+- Minimal memory usage.
+- No UI freezing.
+- Configurable resolution.
+- Configurable bitrate.
+
+These are performance goals, not guaranteed values.
+
+15.7 Fallback
+
+If full embedded scrcpy integration is not feasible in the current Termux environment:
+
+1. Preserve the mirror panel.
+2. Implement an honest unsupported-state screen.
+3. Explain the missing decoder or protocol dependency.
+4. Keep the rest of ANDROID-DEX functional.
+5. Implement a separately tested fallback frame-streaming path if technically viable.
+
+Do not fake the mirror using screenshots refreshed at arbitrary intervals.
+
+---
+
+16. ANDROID FILE EXPLORER
+
+Implement a filesystem explorer using ADB.
+
+Default directory:
+
+/sdcard
+
+Features:
+
+- Directory navigation.
+- File listing.
+- File metadata.
+- File size.
+- Modification information when accessible.
+- Directory creation.
+- File download.
+- File upload.
+- File deletion.
+- Refresh.
+- Search.
+
+Use:
+
+adb shell ls
+
+adb pull
+
+adb push
+
+Use safe path handling.
+
+Do not assume unrestricted access to Android's protected directories.
+
+Display permission errors clearly.
+
+For destructive operations, request confirmation.
+
+---
+
+17. APPLICATION MANAGER
+
+Add a dedicated Android application browser.
+
+Retrieve installed package information.
+
+Use:
+
+adb shell pm list packages
+
+Support:
+
+- Installed package list.
+- Search.
+- Package name.
+- System/user application classification when available.
+- Package details.
+- Launch application.
+- Open Android app information.
+- Force-stop application when permitted.
+
+Do not uninstall applications without explicit user confirmation.
+
+---
+
+18. LIVE GRAPHS AND DATA VISUALIZATION
+
+Create custom graph rendering using Pygame.
+
+Do not use static screenshots.
+
+Implement:
+
+- CPU graph.
+- RAM graph.
+- Network download graph.
+- Network upload graph.
+- Battery graph.
+- Temperature graph.
+
+Each graph must support:
+
+- Live updates.
+- Historical values.
+- Grid lines.
+- Axis labels.
+- Current value.
+- Minimum and maximum.
+- Smooth transitions.
+- Configurable time window.
+
+Suggested time windows:
+
+- 30 seconds.
+- 60 seconds.
+- 5 minutes.
+- 15 minutes.
+
+Use bounded ring buffers.
+
+Never allow telemetry history to consume unlimited memory.
+
+---
+
+19. INTERACTION SYSTEM
+
+Implement global keyboard shortcuts.
+
+Suggested defaults:
+
+F1 = Overview
+F2 = Device Information
+F3 = Task Manager
+F4 = ADB Terminal
+F5 = Screen Mirror
+F6 = File Explorer
+F7 = Network Monitor
+F8 = Battery / Thermal
+F9 = Application Manager
+F10 = Settings
+
+Additional shortcuts:
+
+CTRL + L = Clear terminal
+CTRL + F = Search current panel
+CTRL + R = Refresh current panel
+CTRL + TAB = Next panel
+ESC = Close dialog / return
+F11 = Fullscreen
+CTRL + Q = Exit application
+
+Allow shortcuts to be customized.
+
+Implement proper focus management.
+
+Keyboard input must go to the currently focused widget.
+
+Do not let global shortcuts accidentally trigger while typing into terminal input.
+
+---
+
+20. PERFORMANCE ARCHITECTURE
+
+Performance is critical.
+
+The application must remain responsive while collecting telemetry and decoding video.
+
+Use:
+
+- Background workers.
+- Thread-safe queues.
+- Async tasks where appropriate.
+- Bounded data buffers.
+- Cached device information.
+- Controlled polling.
+- Incremental rendering.
+
+Do not run every ADB command every frame.
+
+Suggested initial polling:
+
+CPU: 1 second
+RAM: 2 seconds
+Battery: 5 seconds
+Thermal: 3 seconds
+Network: 1 second
+Process list: 3 seconds
+Device properties: On startup and manual refresh
+Storage: 10 seconds
+
+Make intervals configurable.
+
+Main thread
+
+The Pygame main thread must only handle:
+
+- Input.
+- Event processing.
+- Layout.
+- Rendering.
+- Frame presentation.
+
+Long-running operations must run outside the main thread.
+
+ADB scheduler
+
+Implement an ADB command scheduler.
+
+Requirements:
+
+- Avoid overlapping incompatible commands.
+- Prioritize interactive shell commands.
+- Prioritize mirror transport.
+- Prevent telemetry from starving the shell.
+- Handle command timeouts.
+- Handle disconnects.
+- Cancel obsolete requests.
+
+Do not spawn an unlimited number of ADB processes.
+
+---
+
+21. CONFIGURATION
+
+Create config.json.
+
+Example:
+
+{
+"application": {
+"name": "ANDROID-DEX",
+"fps_limit": 60,
+"fullscreen": false,
+"vsync": true
+},
+"theme": {
+"name": "edex-cyan",
+"background": "#05090B",
+"primary": "#00E5FF"
+},
+"monitoring": {
+"cpu_interval": 1,
+"ram_interval": 2,
+"network_interval": 1,
+"battery_interval": 5,
+"thermal_interval": 3,
+"process_interval": 3
+},
+"mirror": {
+"enabled": true,
+"target_fps": 30,
+"max_width": 1080,
+"bitrate": 4000000
+},
+"connection": {
+"auto_reconnect": true,
+"default_transport": "wireless"
+}
+}
+
+Validate all configuration values.
+
+Provide defaults when configuration is missing.
+
+Do not store sensitive pairing codes or passwords.
+
+---
+
+22. ERROR HANDLING
+
+Implement a consistent exception system.
+
+Examples:
+
+ADB_NOT_FOUND
+ADB_SERVER_ERROR
+DEVICE_NOT_FOUND
+DEVICE_UNAUTHORIZED
+DEVICE_OFFLINE
+USB_UNAVAILABLE
+WIRELESS_PAIRING_FAILED
+SHELL_EXECUTION_FAILED
+PERMISSION_DENIED
+VIDEO_DECODER_UNAVAILABLE
+SCRCPY_SERVER_FAILED
+VIDEO_STREAM_INTERRUPTED
+TELEMETRY_UNAVAILABLE
+
+Every error must have:
+
+- Error code.
+- Human-readable description.
+- Relevant module.
+- Timestamp.
+- Optional recovery action.
+
+Errors should not crash the entire application.
+
+Use structured logs.
+
+---
+
+23. TESTING
+
+Create automated tests.
+
+Test:
+
+- Configuration loading.
+- ADB command construction.
+- Device state transitions.
+- CPU calculations.
+- RAM calculations.
+- Battery parsing.
+- Network speed calculations.
+- Process list parsing.
+- Terminal history.
+- Frame buffer behavior.
+- Graph rendering.
+- Layout responsiveness.
+
+Use mocked ADB responses for unit tests only.
+
+IMPORTANT:
+
+Mocked responses are acceptable in tests.
+
+They are NOT acceptable as the live application's device data.
+
+Create integration tests for a real connected Android device.
+
+Do not require a physical device to run basic unit tests.
+
+---
+
+24. DEVELOPMENT PHASES
+
+Do not attempt to implement every feature in one enormous file.
+
+Build the application in phases.
+
+PHASE 1 — FOUNDATION
+
+Implement:
+
+- Project structure.
+- Termux environment detection.
+- Pygame initialization.
+- Theme system.
+- Main event loop.
+- Responsive layout.
+- Logging.
+- Configuration.
+
+Deliverable:
+
+A functional graphical application with the correct eDEX-inspired design.
+
+PHASE 2 — ADB ENGINE
+
+Implement:
+
+- ADB detection.
+- ADB server.
+- Device discovery.
+- Wireless pairing.
+- Wireless connection.
+- USB capability detection.
+- Multiple device support.
+- Device selection.
+
+Deliverable:
+
+ANDROID-DEX can detect and connect to real Android devices.
+
+PHASE 3 — DEVICE INFORMATION
+
+Implement:
+
+- Hardware information.
+- Android properties.
+- Screen information.
+- Kernel information.
+- Uptime.
+- Device overview.
+
+Deliverable:
+
+A fully populated real device information panel.
+
+PHASE 4 — REAL-TIME MONITORING
+
+Implement:
+
+- CPU.
+- RAM.
+- Battery.
+- Thermal.
+- Network.
+- Storage.
+
+Deliverable:
+
+Live gauges and graphs using real telemetry.
+
+PHASE 5 — TASK MANAGER
+
+Implement:
+
+- Process enumeration.
+- Process search.
+- Sorting.
+- Process details.
+- Application identification.
+- Supported process control.
+
+Deliverable:
+
+A working Android task manager.
+
+PHASE 6 — ADB TERMINAL
+
+Implement:
+
+- Interactive shell.
+- Command history.
+- Streaming output.
+- Multiple sessions.
+- Input handling.
+- Cancellation.
+
+Deliverable:
+
+A real interactive ADB shell.
+
+PHASE 7 — SCRCPY MIRRORING
+
+Investigate and implement the actual embedded streaming pipeline.
+
+Deliverable:
+
+A real device screen displayed inside Pygame.
+
+This phase must include an explicit technical feasibility report before committing to a decoder architecture.
+
+PHASE 8 — FILE EXPLORER
+
+Implement:
+
+- Directory browsing.
+- Upload.
+- Download.
+- File operations.
+- Metadata.
+
+Deliverable:
+
+Functional Android filesystem explorer.
+
+PHASE 9 — APPLICATION MANAGER
+
+Implement:
+
+- Package enumeration.
+- Application search.
+- Application details.
+- Launch.
+- Supported force-stop operations.
+
+PHASE 10 — POLISH
+
+Implement:
+
+- Advanced animations.
+- Improved graph rendering.
+- UI transitions.
+- Performance optimizations.
+- Keyboard customization.
+- Documentation.
+- Installation scripts.
+- Integration tests.
+
+---
+
+25. DEFINITION OF DONE
+
+ANDROID-DEX must not be considered complete merely because the application window opens.
+
+The project is complete when:
+
+[ ] Runs directly in Termux.
+[ ] Pygame renders the entire interface.
+[ ] Visual identity resembles eDEX-UI.
+[ ] Detects real ADB installation.
+[ ] Connects to a real Android device wirelessly.
+[ ] Supports USB where available.
+[ ] Supports multiple devices.
+[ ] Displays actual device information.
+[ ] Displays real CPU utilization.
+[ ] Displays actual RAM information.
+[ ] Displays battery information.
+[ ] Displays network statistics.
+[ ] Displays process information.
+[ ] Has a functional ADB shell.
+[ ] Has functional filesystem browsing.
+[ ] Has application management.
+[ ] Has live graphs.
+[ ] Has an embedded screen mirror when the platform supports the required pipeline.
+[ ] Does not freeze during telemetry collection.
+[ ] Handles device disconnection.
+[ ] Handles missing permissions.
+[ ] Has working installation scripts.
+[ ] Has documentation.
+[ ] Has automated tests.
+
+Any incomplete item must be explicitly documented.
+
+---
+
+26. COPILOT AGENT WORKFLOW
+
+You are expected to work directly in the current repository.
+
+FIRST:
+
+1. Inspect the entire repository.
+2. Read existing documentation.
+3. Inspect existing source code.
+4. Identify existing dependencies.
+5. Check the actual Termux environment.
+6. Identify architectural constraints.
+7. Produce a concise implementation plan.
+
+THEN:
+
+Start implementing.
+
+Do not spend the entire session writing documentation or describing what you intend to do.
+
+Create real files.
+
+Implement real functionality.
+
+Run tests.
+
+Fix errors.
+
+Repeat.
+
+After each development phase:
+
+1. Explain what was implemented.
+2. List modified files.
+3. Run relevant tests.
+4. Report test results.
+5. Identify remaining issues.
+6. Continue to the next phase.
+
+Do not ask for confirmation after every small implementation decision.
+
+Use reasonable engineering judgment.
+
+However, ask before:
+
+- Destructive repository changes.
+- Removing existing user functionality.
+- Overwriting user data.
+- Performing destructive device operations.
+
+Important engineering instruction
+
+Before implementing scrcpy embedding, inspect the actual available Termux packages and native libraries.
+
+Do not invent a nonexistent Python package or assume a desktop-only binary will work.
+
+Verify:
+
+- Android ARM64 compatibility.
+- FFmpeg decoder availability.
+- Video socket access.
+- Scrcpy server compatibility.
+- Pygame frame conversion.
+- Input forwarding feasibility.
+
+If a proposed approach fails, investigate an alternative instead of leaving a fake implementation.
+
+---
+
+27. FINAL PRODUCT EXPECTATION
+
+The final product should feel like this:
+
+You open Termux:X11.
+
+You execute:
+
+./run.sh
+
+ANDROID-DEX launches fullscreen.
+
+The interface displays a futuristic technical dashboard.
+
+You connect your Android phone through Wireless ADB.
+
+The dashboard immediately retrieves real device information.
+
+CPU usage begins updating.
+
+RAM usage begins updating.
+
+Battery information appears.
+
+Network graphs start moving according to actual traffic.
+
+The task manager populates with real processes.
+
+You open the terminal and execute commands.
+
+You switch to the screen mirror and see the actual Android display inside the interface.
+
+You navigate the filesystem.
+
+You inspect installed applications.
+
+Everything updates without restarting the application.
+
+The result must feel like a real Android control center, not a collection of unrelated Python scripts.
+
+Build ANDROID-DEX as a cohesive, maintainable, fully functional application.
+
+The visual quality should be faithful to eDEX-UI.
+
+The underlying functionality must be real.
+
+Do not sacrifice either one.
+
+START BY INSPECTING THE REPOSITORY AND THE TERMUX ENVIRONMENT, THEN IMPLEMENT PHASE 1.

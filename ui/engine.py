@@ -33,13 +33,19 @@ class PygameEngine:
 
         pygame.init()
         pygame.display.set_caption("ANDROID-DEX")
-        minimum = self.settings.data["layout"]
-        flags = 0
-        if self.settings.data["application"]["fullscreen"]:
+        fullscreen = self.settings.data["application"]["fullscreen"]
+        if fullscreen:
+            size = (0, 0)
             flags = pygame.FULLSCREEN
+        else:
+            display_info = pygame.display.Info()
+            width = display_info.current_w if display_info.current_w > 0 else 800
+            height = display_info.current_h if display_info.current_h > 0 else 600
+            size = (max(320, min(width, 1600)), max(240, min(height, 1000)))
+            flags = pygame.RESIZABLE
         self._screen = pygame.display.set_mode(
-            (minimum["minimum_width"], minimum["minimum_height"]),
-            flags | pygame.RESIZABLE,
+            size,
+            flags,
         )
         self._clock = pygame.time.Clock()
         self._pygame = pygame

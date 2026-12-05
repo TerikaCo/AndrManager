@@ -9,6 +9,7 @@ Phase 1 foundation:
 - Modular Python project structure
 - Termux/Android/Desktop environment detection
 - Pygame application initialization and full-screen-capable event loop
+- Native-resolution fullscreen dashboard by default (`F11` switches window mode)
 - Responsive eDEX-inspired dashboard layout
 - Central theme and configuration
 - Structured logging
@@ -22,6 +23,7 @@ Phase 2 and later core modules:
 - CPU, RAM, battery, network, thermal, storage, process, package, and filesystem helper modules
 - Interactive ADB shell session support and Pygame terminal input
 - Explicit unavailable mirroring state with a decoder feasibility report
+- Embedded real-device screenshot preview using ADB `screencap` (not a fabricated feed)
 - Pygame panel shortcuts and live CPU/RAM graphing
 - Process, package, filesystem, thermal, network, battery, and settings views
 - Confirmation-gated package force-stop command support
@@ -68,6 +70,12 @@ Keyboard controls:
 
 - `F11` toggles fullscreen
 - `Ctrl+Q` exits
+- `F1`–`F10` open Overview, Device, Processes, Terminal, Screen, Files, Network, Battery, Apps, and Settings
+- In the Files panel: arrows select, `Enter` opens a directory, `Backspace` goes up, `D` downloads, `U` uploads from `~/Downloads`
+- In the Apps panel: type to filter, `Enter` shows details, `L` launches, `K` asks before force-stopping
+- In Settings: `P` pairs using the Android pairing address/code; `K` searches discovered wireless endpoints and connects without asking for the connect port
+
+The center Screen panel displays periodically refreshed real ADB screenshots. It is not a low-latency scrcpy video stream.
 
 ## Diagnose
 

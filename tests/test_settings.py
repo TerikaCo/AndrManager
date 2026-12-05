@@ -21,7 +21,7 @@ def test_invalid_json_falls_back_to_defaults(tmp_path: Path) -> None:
 
     data = settings.load()
 
-    assert data["application"]["fullscreen"] is False
+    assert data["application"]["fullscreen"] is True
     assert settings.load_error
 
 

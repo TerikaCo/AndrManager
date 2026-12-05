@@ -7,7 +7,7 @@ from typing import Any
 
 
 DEFAULT_CONFIG: dict[str, Any] = {
-    "application": {"name": "ANDROID-DEX", "fps_limit": 60, "fullscreen": False, "vsync": True},
+    "application": {"name": "ANDROID-DEX", "fps_limit": 60, "fullscreen": True, "vsync": True},
     "theme": {
         "name": "edex-cyan",
         "background": "#05090B",

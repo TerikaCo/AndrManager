@@ -15,7 +15,7 @@ def parse_battery(text: str) -> dict[str, str | int | float | None]:
         "level": "level",
         "status": "status",
         "temperature": "temperature",
-        "voltage": "voltage",
+        "voltage": "voltage_mv",
         "health": "health",
         "technology": "technology",
         "plugged": "source",
@@ -29,7 +29,7 @@ def parse_battery(text: str) -> dict[str, str | int | float | None]:
         target = mapping.get(normalized)
         if target is None:
             continue
-        if target == "level" or target == "voltage":
+        if target == "level" or target == "voltage_mv":
             try:
                 result[target] = int(value)
             except ValueError:
@@ -41,5 +41,34 @@ def parse_battery(text: str) -> dict[str, str | int | float | None]:
             except ValueError:
                 result["temperature_c"] = None
         else:
-            result[target] = value
+            result[target] = _battery_label(target, value)
     return result
+
+
+def _battery_label(field: str, value: str) -> str:
+    if field == "status":
+        return {
+            "1": "Unknown",
+            "2": "Charging",
+            "3": "Discharging",
+            "4": "Not charging",
+            "5": "Full",
+        }.get(value, value)
+    if field == "health":
+        return {
+            "1": "Unknown",
+            "2": "Good",
+            "3": "Overheat",
+            "4": "Dead",
+            "5": "Over voltage",
+            "6": "Unspecified failure",
+            "7": "Cold",
+        }.get(value, value)
+    if field == "source":
+        return {
+            "0": "Battery",
+            "1": "AC",
+            "2": "USB",
+            "4": "Wireless",
+        }.get(value, value)
+    return value

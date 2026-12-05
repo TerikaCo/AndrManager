@@ -37,10 +37,16 @@ SwapFree:         400 kB
 
 
 def test_battery_temperature_is_converted_to_celsius() -> None:
-    result = parse_battery("level: 72\nstatus: 2\ntemperature: 325\nvoltage: 4200\n")
+    result = parse_battery(
+        "level: 72\nstatus: 2\ntemperature: 325\nvoltage: 4200\nhealth: 2\nplugged: 1\n"
+    )
 
     assert result["level"] == 72
     assert result["temperature_c"] == 32.5
+    assert result["voltage_mv"] == 4200
+    assert result["status"] == "Charging"
+    assert result["health"] == "Good"
+    assert result["source"] == "AC"
 
 
 def test_network_speed_uses_counter_delta() -> None:

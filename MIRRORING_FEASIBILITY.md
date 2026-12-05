@@ -6,7 +6,7 @@ ANDROID-DEX runs in Pygame on Android/Termux. Embedded mirroring requires a work
 
 ## Phase 7 decision
 
-No fake frame stream or placeholder video is enabled. The live mirror panel remains explicitly unavailable until this report is validated against a real Termux and scrcpy environment.
+No fake frame stream is enabled. The interface displays real ADB screenshots; the live video mirror remains unavailable until this report is validated against a real Termux and scrcpy environment.
 
 ## Required validation
 
@@ -26,4 +26,4 @@ No fake frame stream or placeholder video is enabled. The live mirror panel rema
 
 ## Current status
 
-Implementation status: **NOT STARTED** for live streaming. Capability detection and honest unavailable messaging are included in the Phase 1/2 foundation.
+Implementation status: **partial**. The UI now embeds a refreshed, real device screenshot captured with `adb exec-out screencap -p`. This is a snapshot preview, not a low-latency video stream; scrcpy transport, frame decoding, and touch injection remain unimplemented pending Termux/device validation.

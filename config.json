@@ -2,7 +2,7 @@
   "application": {
     "name": "ANDROID-DEX",
     "fps_limit": 60,
-    "fullscreen": false,
+    "fullscreen": true,
     "vsync": true
   },
   "theme": {

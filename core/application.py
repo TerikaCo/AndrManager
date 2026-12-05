@@ -16,6 +16,7 @@ from monitoring.thermal import parse_thermal_dump
 from monitoring.storage import parse_df
 from monitoring.history import History
 from mirroring.manager import detect_mirroring_capability
+from mirroring.screenshot import capture_device_screen
 from core.state import ConnectionState
 from core.scheduler import Scheduler
 from core.environment import detect_environment, missing_dependencies
@@ -61,6 +62,7 @@ class Application:
         self._package_filter = ""
         self._process_filter = ""
         self._process_sort = "pid"
+        self._process_search_active = False
         self._pairing_input = ""
         self._pairing_mode = False
         self._auto_connect_attempted = False
@@ -178,6 +180,12 @@ class Application:
             thermal = parse_thermal_dump(thermal_result.stdout) if thermal_result.ok else []
             df_result = self.adb.shell(connected.serial, ["df", "-k", "/data"])
             storage = parse_df(df_result.stdout) if df_result.ok else []
+            try:
+                screenshot = capture_device_screen(self.adb.require_adb(), connected.serial)
+                screenshot_error = None
+            except (OSError, RuntimeError, TimeoutError) as exc:
+                screenshot = None
+                screenshot_error = str(exc)
             return {
                 "devices": devices,
                 "selected": connected.serial,
@@ -192,6 +200,8 @@ class Application:
                 "filesystem_error": fs_error,
                 "thermal": thermal,
                 "storage": storage,
+                "screenshot": screenshot,
+                "screenshot_error": screenshot_error,
                 "error": None,
             }
         except Exception as exc:
@@ -226,6 +236,9 @@ class Application:
         if "network" in payload:
             self.state.extra["network"] = payload["network"]
         for key in ("processes", "packages", "filesystem", "filesystem_error", "thermal", "storage"):
+            if key in payload:
+                self.state.extra[key] = payload[key]
+        for key in ("screenshot", "screenshot_error"):
             if key in payload:
                 self.state.extra[key] = payload[key]
         if payload.get("cpu") is not None:
@@ -292,6 +305,8 @@ class Application:
             pressed_name = pygame.key.name(event.key)
             if pressed_name in shortcut_panels:
                 self._active_panel = shortcut_panels[pressed_name]
+                self.state.extra["active_panel"] = self._active_panel
+                continue
             if event.key == pygame.K_F1:
                 self._active_panel = "overview"
             elif event.key == pygame.K_F2:
@@ -300,26 +315,21 @@ class Application:
                 self._active_panel = "processes"
             elif self._active_panel == "processes" and event.key == pygame.K_SLASH:
                 self._process_filter = ""
+                self._process_search_active = True
                 self.state.extra["process_filter"] = ""
-            elif self._active_panel == "processes" and event.key == pygame.K_s:
+            elif self._active_panel == "processes" and event.key == pygame.K_RETURN:
+                self._process_search_active = False
+            elif self._active_panel == "processes" and event.key == pygame.K_ESCAPE:
+                self._process_search_active = False
+            elif self._active_panel == "processes" and event.key == pygame.K_BACKSPACE and self._process_search_active:
+                self._process_filter = self._process_filter[:-1]
+                self._filter_processes()
+            elif self._active_panel == "processes" and event.key == pygame.K_s and not self._process_search_active:
                 self._process_sort = "name" if self._process_sort == "pid" else "pid"
                 self.state.extra["process_sort"] = self._process_sort
-            elif self._active_panel == "processes" and event.unicode:
+            elif self._active_panel == "processes" and event.unicode and self._process_search_active:
                 self._process_filter += event.unicode
-                processes = self.state.extra.get("processes", [])
-                needle = self._process_filter.lower()
-                filtered = [
-                    process for process in processes
-                    if not needle or needle in process.name.lower()
-                    or needle in str(process.pid)
-                    or needle in str(process.user).lower()
-                ]
-                if self._process_sort == "name":
-                    filtered.sort(key=lambda process: process.name.lower())
-                else:
-                    filtered.sort(key=lambda process: process.pid)
-                self.state.extra["processes_filtered"] = filtered
-                self.state.extra["process_filter"] = self._process_filter
+                self._filter_processes()
             elif event.key == pygame.K_F4:
                 self._active_panel = "terminal"
             elif event.key == pygame.K_F5:
@@ -513,6 +523,7 @@ class Application:
         self.state.extra["active_panel"] = self._active_panel
         self.state.extra["confirmation_package"] = self._confirmation_package
         self.state.extra["pairing_input"] = self._pairing_input
+        self.state.extra["process_search_active"] = self._process_search_active
 
     def _shell_stop_for_selection(self, selected: str) -> None:
         if self._shell:
@@ -537,3 +548,19 @@ class Application:
         self.state.extra["filesystem_error"] = error
         self.state.extra["filesystem_path"] = self._filesystem_path
         self.state.extra["filesystem_index"] = self._filesystem_index
+
+    def _filter_processes(self) -> None:
+        processes = self.state.extra.get("processes", [])
+        needle = self._process_filter.lower()
+        filtered = [
+            process for process in processes
+            if not needle or needle in process.name.lower()
+            or needle in str(process.pid)
+            or needle in str(process.user).lower()
+        ]
+        if self._process_sort == "name":
+            filtered.sort(key=lambda process: process.name.lower())
+        else:
+            filtered.sort(key=lambda process: process.pid)
+        self.state.extra["processes_filtered"] = filtered
+        self.state.extra["process_filter"] = self._process_filter

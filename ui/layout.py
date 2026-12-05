@@ -10,6 +10,14 @@ class Rect:
     width: int
     height: int
 
+    @property
+    def right(self) -> int:
+        return self.x + self.width
+
+    @property
+    def bottom(self) -> int:
+        return self.y + self.height
+
     def inset(self, amount: int) -> "Rect":
         return Rect(
             self.x + amount,
@@ -42,13 +50,31 @@ def build_layout(width: int, height: int) -> DashboardLayout:
     panels_h = body_h - terminal_h - gap
 
     if width < 700:
-        left_w = int(width * 0.33)
-        right_w = int(width * 0.33)
-        mirror_w = max(0, width - left_w - right_w - gap * 2)
-    else:
-        left_w = int(width * 0.22)
-        right_w = int(width * 0.24)
-        mirror_w = width - left_w - right_w - gap * 2
+        available = max(0, body_h - terminal_h - gap)
+        left_h = int(available * 0.24)
+        mirror_h = int(available * 0.52)
+        right_h = available - left_h - mirror_h - gap * 2
+        left = Rect(gap, panels_y, width - gap * 2, left_h)
+        mirror = Rect(
+            gap,
+            panels_y + left_h + gap,
+            width - gap * 2,
+            mirror_h,
+        )
+        right = Rect(
+            gap,
+            mirror.y + mirror_h + gap,
+            width - gap * 2,
+            right_h,
+        )
+        terminal = Rect(gap, panels_y + available + gap, width - gap * 2, terminal_h)
+        header = Rect(gap, gap, width - gap * 2, header_h)
+        footer = Rect(gap, height - footer_h - gap, width - gap * 2, footer_h)
+        return DashboardLayout(header, left, mirror, right, terminal, footer)
+
+    left_w = int(width * 0.22)
+    right_w = int(width * 0.24)
+    mirror_w = width - left_w - right_w - gap * 2
 
     left = Rect(gap, panels_y, left_w, panels_h)
     mirror = Rect(gap * 2 + left_w, panels_y, mirror_w, panels_h)

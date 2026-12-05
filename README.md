@@ -22,6 +22,9 @@ Phase 2 and later core modules:
 - CPU, RAM, battery, network, thermal, storage, process, package, and filesystem helper modules
 - Interactive ADB shell session support and Pygame terminal input
 - Explicit unavailable mirroring state with a decoder feasibility report
+- Pygame panel shortcuts and live CPU/RAM graphing
+- Process, package, filesystem, thermal, network, battery, and settings views
+- Confirmation-gated package force-stop command support
 
 Live mirroring is not claimed until the [screen mirroring feasibility report](MIRRORING_FEASIBILITY.md) has been validated on a real Android/Termux/scrcpy environment.
 

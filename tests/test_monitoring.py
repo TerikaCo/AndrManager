@@ -4,6 +4,9 @@ from monitoring.battery import parse_battery
 from monitoring.cpu import calculate_cpu_usage, parse_cpu_stat
 from monitoring.memory import memory_usage
 from monitoring.network import calculate_speeds, parse_proc_net_dev
+from monitoring.processes import parse_ps
+from monitoring.storage import parse_df
+from monitoring.thermal import parse_thermal_dump
 
 
 def test_cpu_usage_calculation() -> None:
@@ -48,3 +51,23 @@ def test_network_speed_uses_counter_delta() -> None:
 
     assert speeds["eth0"]["download_bps"] == 50
     assert speeds["eth0"]["upload_bps"] == 25
+
+
+def test_process_parser_handles_android_ps_header() -> None:
+    text = """USER PID PPID VSZ RSS WCHAN ADDR S NAME
+shell 1234 1 50000 1000 0 0 S com.android.shell
+"""
+
+    processes = parse_ps(text)
+
+    assert len(processes) == 1
+    assert processes[0].pid == 1234
+    assert processes[0].name == "com.android.shell"
+
+
+def test_storage_and_thermal_parsers_return_real_labels() -> None:
+    storage = parse_df("Filesystem 1K-blocks Used Available Use% Mounted on\n/dev/block 1000 400 600 40% /data\n")
+    thermal = parse_thermal_dump("Name\tTemperature\ncpu-thermal\t45000\n")
+
+    assert storage[0]["mounted_on"] == "/data"
+    assert thermal[0]["name"] == "cpu-thermal"

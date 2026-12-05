@@ -7,6 +7,7 @@ from core.environment import EnvironmentReport, missing_dependencies
 from core.state import AppState
 from ui.layout import DashboardLayout, Rect
 from ui.theme import Theme
+from ui.widgets.graph import draw_history
 
 
 class Renderer:
@@ -73,6 +74,9 @@ class Renderer:
         )
         self._draw_terminal(layout.terminal, state)
         self._draw_footer(layout.footer, environment, state)
+        active = state.extra.get("active_panel", "overview")
+        if active != "overview":
+            self._draw_active_panel(layout.mirror, state, active)
 
     def _draw_background(self, width: int, height: int, elapsed: float) -> None:
         grid = 32
@@ -154,7 +158,7 @@ class Renderer:
             1,
         )
         self._text("AWAITING DEVICE CONNECTION", (cx - 105, cy - 8), "body", self.theme.muted)
-        self._text("Mirroring starts in Phase 7", (cx - 79, cy + 14), "small", self.theme.muted)
+        self._text("Live decoder not started", (cx - 79, cy + 14), "small", self.theme.muted)
 
     def _draw_right(self, rect: Rect, state: AppState) -> None:
         inner = rect.inset(10)
@@ -184,6 +188,131 @@ class Renderer:
         prompt = f"{state.selected_device or 'device'}:/ $ " if state.selected_device else "device:/ $ "
         terminal_input = str(state.extra.get("terminal_input", ""))
         self._text(prompt + terminal_input, (inner.x, inner.y + rect.height - 24), "body", self.theme.primary)
+
+    def _draw_active_panel(self, rect: Rect, state: AppState, active: str) -> None:
+        inner = rect.inset(18)
+        self.pygame.draw.rect(
+            self.screen,
+            self._color(self.theme.panel_alt),
+            (inner.x, inner.y, inner.width, inner.height),
+        )
+        self.pygame.draw.rect(
+            self.screen,
+            self._color(self.theme.primary),
+            (inner.x, inner.y, inner.width, inner.height),
+            1,
+        )
+        title = active.upper().replace("_", " ")
+        self._text(title, (inner.x + 10, inner.y + 10), "panel", self.theme.primary)
+        y = inner.y + 38
+
+        if active == "device":
+            info = state.extra.get("info", {})
+            for label, key in (
+                ("Manufacturer", "manufacturer"), ("Model", "model"), ("Codename", "codename"),
+                ("Product", "product"), ("Android", "android_release"), ("SDK", "sdk"),
+                ("Fingerprint", "fingerprint"), ("Security patch", "security_patch"),
+                ("CPU ABI", "cpu_abi"), ("Hardware", "hardware"), ("Kernel", "kernel"),
+                ("Screen", "screen_size"), ("Density", "screen_density"), ("Uptime", "uptime"),
+                ("SELinux", "selinux"),
+            ):
+                value = str(info.get(key) or "N/A")
+                self._text(f"{label}: {value}", (inner.x + 10, y), "small", self.theme.text)
+                y += 18
+
+        elif active == "processes":
+            processes = state.extra.get("processes", [])
+            self._text(f"{len(processes)} processes", (inner.x + 10, y), "small", self.theme.success)
+            y += 22
+            for process in processes[:12]:
+                self._text(f"{process.pid:<7} {process.user:<10} {process.name}", (inner.x + 10, y), "small", self.theme.text)
+                y += 16
+
+        elif active == "filesystem":
+            entries = state.extra.get("filesystem", [])
+            error = state.extra.get("filesystem_error")
+            if error:
+                self._text(error, (inner.x + 10, y), "small", self.theme.error)
+                y += 18
+            for entry in entries[:20]:
+                marker = "/" if entry.is_directory else ""
+                self._text(f"{entry.permissions} {entry.size:>8} {entry.name}{marker}",
+                           (inner.x + 10, y), "small", self.theme.text)
+                y += 16
+
+        elif active == "network":
+            network = state.extra.get("network", {})
+            if not network:
+                self._text("No network counters received", (inner.x + 10, y), "small", self.theme.warning)
+            for name, values in list(network.items())[:8]:
+                down = values["download_bps"] / 1024
+                up = values["upload_bps"] / 1024
+                self._text(f"{name}: DOWN {down:.1f} KiB/s  UP {up:.1f} KiB/s",
+                           (inner.x + 10, y), "small", self.theme.text)
+                y += 18
+
+        elif active == "battery":
+            battery = state.extra.get("battery") or {}
+            for label, key in (
+                ("Level", "level"), ("Status", "status"), ("Temperature C", "temperature_c"),
+                ("Voltage mV", "voltage_mv"), ("Health", "health"),
+                ("Technology", "technology"), ("Power source", "source"),
+            ):
+                self._text(f"{label}: {battery.get(key, 'N/A')}", (inner.x + 10, y), "small", self.theme.text)
+                y += 18
+            thermal = state.extra.get("thermal", [])
+            y += 8
+            self._text("THERMAL", (inner.x + 10, y), "small", self.theme.muted)
+            y += 18
+            if not thermal:
+                self._text("Thermal sensors unavailable", (inner.x + 10, y), "small", self.theme.warning)
+            for sensor in thermal[:8]:
+                self._text(f"{sensor['name']}: {sensor['temperature_c']:.1f} C",
+                           (inner.x + 10, y), "small", self.theme.text)
+                y += 16
+
+        elif active == "packages":
+            packages = state.extra.get("packages", [])
+            self._text("Press K to confirm force-stop for the first package", (inner.x + 10, y), "small", self.theme.warning)
+            y += 22
+            for package in packages[:20]:
+                self._text(package.name, (inner.x + 10, y), "small", self.theme.text)
+                y += 16
+            action = state.extra.get("package_action")
+            if action:
+                y += 8
+                self._text(str(action), (inner.x + 10, y), "small", self.theme.success)
+
+        elif active == "mirror":
+            scrcpy = getattr(state, "scrcpy_available", False)
+            self._text("SCRCPY MIRROR: NOT STARTED", (inner.x + 10, y), "small", self.theme.warning)
+            y += 20
+            self._text("Live decoding is not claimed until real-device validation.", (inner.x + 10, y), "small", self.theme.text)
+            y += 20
+            self._text("See MIRRORING_FEASIBILITY.md", (inner.x + 10, y), "small", self.theme.primary)
+
+        elif active == "settings":
+            self._text("F11: Fullscreen", (inner.x + 10, y), "small", self.theme.text)
+            y += 18
+            self._text("Ctrl+L: Clear terminal", (inner.x + 10, y), "small", self.theme.text)
+            y += 18
+            self._text("Ctrl+Q: Quit", (inner.x + 10, y), "small", self.theme.text)
+            y += 18
+            self._text("Ctrl+Tab: Next connected device", (inner.x + 10, y), "small", self.theme.text)
+
+        elif active == "terminal":
+            self._text("ADB shell active in the bottom panel", (inner.x + 10, y), "small", self.theme.text)
+
+        if active in ("overview", "processes", "network", "battery"):
+            graph_y = max(inner.y + inner.height - 90, y)
+            draw_history(
+                self.pygame,
+                self.screen,
+                self.theme,
+                Rect(inner.x + 10, graph_y, max(20, inner.width - 20), 70),
+                state.extra.get("cpu_history", []),
+                self.theme.primary,
+            )
 
     def _draw_footer(self, rect: Rect, environment: EnvironmentReport, state: AppState) -> None:
         self.pygame.draw.rect(

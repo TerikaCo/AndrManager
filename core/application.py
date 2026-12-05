@@ -8,6 +8,18 @@ from adb.manager import ADBManager
 from adb.device import collect_device_info
 from monitoring.collector import Collector
 from adb.shell import InteractiveShell
+from adb.packages import list_packages, package_force_stop
+from filesystem.explorer import list_directory
+from monitoring.processes import parse_ps
+from monitoring.thermal import parse_thermal_dump
+from monitoring.storage import parse_df
+from monitoring.history import History
+from adb.packages import list_packages, package_force_stop
+from filesystem.explorer import list_directory
+from monitoring.processes import parse_ps
+from monitoring.thermal import parse_thermal_dump
+from monitoring.storage import parse_df
+from monitoring.history import History
 from core.state import ConnectionState
 from core.scheduler import Scheduler
 from core.environment import detect_environment, missing_dependencies
@@ -38,6 +50,18 @@ class Application:
         self._shell: InteractiveShell | None = None
         self._terminal_input = ""
         self._terminal_lines: list[str] = []
+        self._active_panel = "overview"
+        self._cpu_history = History(300)
+        self._ram_history = History(300)
+        self._confirmation_package: str | None = None
+        self.state.extra["scrcpy_available"] = bool(self.environment.scrcpy_path)
+        self._active_panel = "overview"
+        self._processes = []
+        self._packages = []
+        self._filesystem_entries = []
+        self._confirmation_package: str | None = None
+        self._cpu_history = History(300)
+        self._ram_history = History(300)
 
     def run(self) -> int:
         self.logger.info(
@@ -130,6 +154,14 @@ class Application:
             memory = collector.memory()
             battery = collector.battery()
             network = collector.network()
+            ps_result = self.adb.shell(connected.serial, ["ps", "-A"])
+            processes = parse_ps(ps_result.stdout) if ps_result.ok else []
+            packages = list_packages(self.adb, connected.serial)
+            fs_entries, fs_error = list_directory(self.adb, connected.serial, "/sdcard")
+            thermal_result = self.adb.shell(connected.serial, ["dumpsys", "thermalservice"])
+            thermal = parse_thermal_dump(thermal_result.stdout) if thermal_result.ok else []
+            df_result = self.adb.shell(connected.serial, ["df", "-k", "/data"])
+            storage = parse_df(df_result.stdout) if df_result.ok else []
             return {
                 "devices": devices,
                 "selected": connected.serial,
@@ -138,6 +170,12 @@ class Application:
                 "memory": memory,
                 "battery": battery,
                 "network": network,
+                "processes": processes,
+                "packages": packages,
+                "filesystem": fs_entries,
+                "filesystem_error": fs_error,
+                "thermal": thermal,
+                "storage": storage,
                 "error": None,
             }
         except Exception as exc:
@@ -156,6 +194,9 @@ class Application:
             self.state.connection = ConnectionState.UNAUTHORIZED
         else:
             self.state.connection = ConnectionState.DISCONNECTED
+            if self._shell:
+                self._shell.stop()
+                self._shell = None
 
         self.state.extra["devices"] = devices
         if "info" in payload:
@@ -168,6 +209,16 @@ class Application:
             self.state.extra["battery"] = payload["battery"]
         if "network" in payload:
             self.state.extra["network"] = payload["network"]
+        for key in ("processes", "packages", "filesystem", "filesystem_error", "thermal", "storage"):
+            if key in payload:
+                self.state.extra[key] = payload[key]
+        if payload.get("cpu") is not None:
+            self._cpu_history.append(float(payload["cpu"]))
+            self.state.extra["cpu_history"] = self._cpu_history.snapshot()
+        memory = payload.get("memory")
+        if memory and memory.get("used_percent") is not None:
+            self._ram_history.append(float(memory["used_percent"]))
+            self.state.extra["ram_history"] = self._ram_history.snapshot()
 
         selected = payload.get("selected")
         if selected and (
@@ -200,10 +251,55 @@ class Application:
         for event in events:
             if event.type != pygame.KEYDOWN:
                 continue
-            if event.key == pygame.K_BACKSPACE:
+            if event.key == pygame.K_F1:
+                self._active_panel = "overview"
+            elif event.key == pygame.K_F2:
+                self._active_panel = "device"
+            elif event.key == pygame.K_F3:
+                self._active_panel = "processes"
+            elif event.key == pygame.K_F4:
+                self._active_panel = "terminal"
+            elif event.key == pygame.K_F5:
+                self._active_panel = "mirror"
+            elif event.key == pygame.K_F6:
+                self._active_panel = "filesystem"
+            elif event.key == pygame.K_F7:
+                self._active_panel = "network"
+            elif event.key == pygame.K_F8:
+                self._active_panel = "battery"
+            elif event.key == pygame.K_F9:
+                self._active_panel = "packages"
+            elif event.key == pygame.K_F10:
+                self._active_panel = "settings"
+            elif event.key == pygame.K_TAB and event.mod & pygame.KMOD_CTRL:
+                devices = self.state.extra.get("devices", [])
+                if len(devices) > 1:
+                    serials = [d.serial for d in devices if d.state == "device"]
+                    if serials:
+                        current = serials.index(self.state.selected_device) if self.state.selected_device in serials else -1
+                        selected = serials[(current + 1) % len(serials)]
+                        self.state.selected_device = selected
+                        self._shell_stop_for_selection(selected)
+            elif self._confirmation_package:
+                if event.key == pygame.K_y:
+                    package = self._confirmation_package
+                    result = package_force_stop(self.adb, self.state.selected_device or "", package)
+                    self.state.extra["package_action"] = (
+                        "OK: " + result[1] if result[0] else "DENIED/FAILED: " + result[1]
+                    )
+                    self._confirmation_package = None
+                elif event.key == pygame.K_n or event.key == pygame.K_ESCAPE:
+                    self.state.extra["package_action"] = "Force-stop cancelled"
+                    self._confirmation_package = None
+            elif event.key == pygame.K_k and self._active_panel == "packages":
+                packages = self.state.extra.get("packages", [])
+                if packages:
+                    self._confirmation_package = packages[0].name
+                    self.state.extra["package_action"] = f"Confirm force-stop {packages[0].name}? Y/N"
+            if event.key == pygame.K_BACKSPACE and self._active_panel == "terminal":
                 self._terminal_input = self._terminal_input[:-1]
                 changed = True
-            elif event.key == pygame.K_RETURN:
+            elif event.key == pygame.K_RETURN and self._active_panel == "terminal":
                 command = self._terminal_input.strip()
                 self._terminal_input = ""
                 if command:
@@ -215,15 +311,25 @@ class Application:
                         self._terminal_lines.append("No connected device")
                     self._terminal_lines = self._terminal_lines[-500:]
                     self.state.extra["terminal_lines"] = self._terminal_lines
-            elif event.key == pygame.K_c and event.mod & pygame.KMOD_CTRL:
+            elif event.key == pygame.K_c and event.mod & pygame.KMOD_CTRL and self._active_panel == "terminal":
                 if self._shell:
                     self._shell.interrupt()
-            elif event.key == pygame.K_l and event.mod & pygame.KMOD_CTRL:
+            elif event.key == pygame.K_l and event.mod & pygame.KMOD_CTRL and self._active_panel == "terminal":
                 self._terminal_lines.clear()
                 self.state.extra["terminal_lines"] = self._terminal_lines
-            elif event.unicode and event.key not in (pygame.K_TAB,):
+            elif event.unicode and event.key not in (pygame.K_TAB,) and self._active_panel == "terminal":
                 if not (event.mod & pygame.KMOD_CTRL):
                     self._terminal_input += event.unicode
                     changed = True
         if changed:
             self.state.extra["terminal_input"] = self._terminal_input
+        self.state.extra["active_panel"] = self._active_panel
+        self.state.extra["confirmation_package"] = self._confirmation_package
+
+    def _shell_stop_for_selection(self, selected: str) -> None:
+        if self._shell:
+            self._shell.stop()
+            self._shell = None
+        self._shell = InteractiveShell(self.adb.require_adb(), selected)
+        if not self._shell.start():
+            self.state.extra["shell_error"] = "Interactive ADB shell could not start"

@@ -2,9 +2,9 @@
 
 ANDROID-DEX is a real Android device command center for Termux. It uses Pygame for the interface and ADB for Android device communication.
 
-## Phase 1 status
+## Implementation status
 
-The current implementation is the foundation phase:
+Phase 1 foundation:
 
 - Modular Python project structure
 - Termux/Android/Desktop environment detection
@@ -15,7 +15,15 @@ The current implementation is the foundation phase:
 - ADB/Pygame/display dependency diagnostics
 - Unit tests for configuration, layout, and environment reporting
 
-ADB device control, live telemetry, mirroring, task management, and the shell are intentionally not claimed as implemented in this phase.
+Phase 2 and later core modules:
+
+- Real ADB executable detection, server start, device discovery, pairing/connect/disconnect, shell, and file transfer commands
+- Real device property and telemetry parsers
+- CPU, RAM, battery, network, thermal, storage, process, package, and filesystem helper modules
+- Interactive ADB shell session support and Pygame terminal input
+- Explicit unavailable mirroring state with a decoder feasibility report
+
+Live mirroring is not claimed until the [screen mirroring feasibility report](MIRRORING_FEASIBILITY.md) has been validated on a real Android/Termux/scrcpy environment.
 
 ## Requirements
 

@@ -1,0 +1,50 @@
+from __future__ import annotations
+
+from monitoring.battery import parse_battery
+from monitoring.cpu import calculate_cpu_usage, parse_cpu_stat
+from monitoring.memory import memory_usage
+from monitoring.network import calculate_speeds, parse_proc_net_dev
+
+
+def test_cpu_usage_calculation() -> None:
+    previous = parse_cpu_stat("cpu  100 0 50 50 10 0 0 0 0 0")
+    current = parse_cpu_stat("cpu  150 0 60 100 10 0 0 0 0 0")
+
+    usage = calculate_cpu_usage(previous, current)
+
+    assert usage is not None
+    assert 54 <= usage <= 55
+
+
+def test_memory_usage_distinguishes_available_and_free() -> None:
+    text = """MemTotal:       8000 kB
+MemFree:         1000 kB
+MemAvailable:    3000 kB
+Buffers:          500 kB
+Cached:          2000 kB
+SwapTotal:       1000 kB
+SwapFree:         400 kB
+"""
+
+    result = memory_usage(text)
+
+    assert result["used_kb"] == 5000
+    assert result["used_percent"] == 62.5
+    assert result["swap_used_kb"] == 600
+
+
+def test_battery_temperature_is_converted_to_celsius() -> None:
+    result = parse_battery("level: 72\nstatus: 2\ntemperature: 325\nvoltage: 4200\n")
+
+    assert result["level"] == 72
+    assert result["temperature_c"] == 32.5
+
+
+def test_network_speed_uses_counter_delta() -> None:
+    previous = parse_proc_net_dev("eth0: 1000 0 0 0 0 0 0 0 500 0 0 0 0 0 0 0\n")
+    current = parse_proc_net_dev("eth0: 1100 0 0 0 0 0 0 0 550 0 0 0 0 0 0 0\n")
+
+    speeds = calculate_speeds(previous, current, 2.0)
+
+    assert speeds["eth0"]["download_bps"] == 50
+    assert speeds["eth0"]["upload_bps"] == 25

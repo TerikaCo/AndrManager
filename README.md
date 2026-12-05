@@ -27,6 +27,10 @@ Phase 2 and later core modules:
 - Confirmation-gated package force-stop command support
 - Automatic wireless mDNS and LAN 5555 discovery with no user port entry
 - Wireless pairing form and package/filesystem Pygame controls
+- Configurable Pygame function-key shortcuts
+- Package launch and force-stop actions
+- Filesystem pull and push helpers
+- Separate CPU and RAM history graphs
 
 Live mirroring is not claimed until the [screen mirroring feasibility report](MIRRORING_FEASIBILITY.md) has been validated on a real Android/Termux/scrcpy environment.
 

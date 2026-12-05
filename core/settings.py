@@ -26,6 +26,11 @@ DEFAULT_CONFIG: dict[str, Any] = {
     "mirror": {"enabled": True, "target_fps": 30, "max_width": 1080, "bitrate": 4000000},
     "connection": {"auto_reconnect": True, "default_transport": "wireless"},
     "layout": {"minimum_width": 800, "minimum_height": 600},
+    "shortcuts": {
+        "f1": "overview", "f2": "device", "f3": "processes",
+        "f4": "terminal", "f5": "mirror", "f6": "filesystem",
+        "f7": "network", "f8": "battery", "f9": "packages", "f10": "settings",
+    },
 }
 
 

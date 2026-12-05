@@ -32,3 +32,21 @@ def package_force_stop(manager: ADBManager, serial: str, package: str) -> tuple[
     if result.ok:
         return True, result.stdout.strip() or "Force-stop command completed"
     return False, result.stderr or "Force-stop command was denied or failed"
+
+
+def package_launch(manager: ADBManager, serial: str, package: str) -> tuple[bool, str]:
+    if not package or package.startswith("-") or any(char.isspace() for char in package):
+        return False, "Invalid package name"
+    result = manager.shell(
+        serial,
+        ["cmd", "package", "resolve-activity", "--brief", package],
+    )
+    if not result.ok or not result.stdout.strip():
+        return False, result.stderr or "Package launcher information is unavailable"
+    launcher = manager.shell(
+        serial,
+        ["monkey", "-p", package, "-c", "android.intent.category.LAUNCHER", "1"],
+    )
+    if launcher.ok:
+        return True, launcher.stdout.strip() or "Launch command completed"
+    return False, launcher.stderr or "Package launch was denied or failed"

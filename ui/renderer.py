@@ -234,6 +234,8 @@ class Renderer:
             path = state.extra.get("filesystem_path", "/sdcard")
             self._text(path, (inner.x + 10, y), "small", self.theme.primary)
             y += 18
+            self._text("Enter: open | D: download | U: upload ~/Downloads", (inner.x + 10, y), "small", self.theme.warning)
+            y += 18
             if error:
                 self._text(error, (inner.x + 10, y), "small", self.theme.error)
                 y += 18
@@ -244,6 +246,10 @@ class Renderer:
                 self._text(f"{entry.permissions} {entry.size:>8} {entry.name}{marker}",
                            (inner.x + 10, y), "small", color)
                 y += 16
+            filesystem_action = state.extra.get("filesystem_action")
+            if filesystem_action:
+                y += 8
+                self._text(str(filesystem_action), (inner.x + 10, y), "small", self.theme.success)
 
         elif active == "network":
             network = state.extra.get("network", {})
@@ -281,7 +287,7 @@ class Renderer:
             package_filter = state.extra.get("package_filter", "")
             self._text("Filter: " + package_filter, (inner.x + 10, y), "small", self.theme.primary)
             y += 18
-            self._text("Type to filter | Enter details | K force-stop", (inner.x + 10, y), "small", self.theme.warning)
+            self._text("Type filter | Enter details | L launch | K force-stop", (inner.x + 10, y), "small", self.theme.warning)
             y += 22
             for package in packages[:20]:
                 self._text(package.name, (inner.x + 10, y), "small", self.theme.text)
@@ -345,13 +351,22 @@ class Renderer:
 
         if active in ("overview", "processes", "network", "battery"):
             graph_y = max(inner.y + inner.height - 90, y)
+            graph_width = max(20, (inner.width - 30) // 2)
             draw_history(
                 self.pygame,
                 self.screen,
                 self.theme,
-                Rect(inner.x + 10, graph_y, max(20, inner.width - 20), 70),
+                Rect(inner.x + 10, graph_y, graph_width, 70),
                 state.extra.get("cpu_history", []),
                 self.theme.primary,
+            )
+            draw_history(
+                self.pygame,
+                self.screen,
+                self.theme,
+                Rect(inner.x + 20 + graph_width, graph_y, graph_width, 70),
+                state.extra.get("ram_history", []),
+                self.theme.secondary,
             )
 
     def _draw_footer(self, rect: Rect, environment: EnvironmentReport, state: AppState) -> None:

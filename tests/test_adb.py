@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from adb.discovery import parse_devices
 from adb.manager import ADBManager
-from adb.packages import package_force_stop
+from adb.packages import package_force_stop, package_launch
 from adb.discovery import parse_mdns_services, probe_tcp_port
 
 
@@ -45,3 +45,12 @@ adb-XYZ._adb-tls-connect._tcp.local. 192.168.1.26:5555
 def test_probe_tcp_port_rejects_invalid_input() -> None:
     assert probe_tcp_port("", 5555) is False
     assert probe_tcp_port("127.0.0.1", 0) is False
+
+
+def test_package_launch_rejects_invalid_name() -> None:
+    manager = ADBManager("/bin/false")
+
+    success, message = package_launch(manager, "serial", "bad name")
+
+    assert success is False
+    assert "Invalid package name" in message

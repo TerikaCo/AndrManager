@@ -9,7 +9,7 @@ from adb.manager import ADBManager
 from adb.device import collect_device_info
 from monitoring.collector import Collector
 from adb.shell import InteractiveShell
-from adb.packages import list_packages, package_force_stop
+from adb.packages import list_packages, package_force_stop, package_launch
 from filesystem.explorer import list_directory
 from monitoring.processes import parse_ps
 from monitoring.thermal import parse_thermal_dump
@@ -258,6 +258,10 @@ class Application:
         for event in events:
             if event.type != pygame.KEYDOWN:
                 continue
+            shortcut_panels = self.settings.data.get("shortcuts", {})
+            pressed_name = pygame.key.name(event.key)
+            if pressed_name in shortcut_panels:
+                self._active_panel = shortcut_panels[pressed_name]
             if event.key == pygame.K_F1:
                 self._active_panel = "overview"
             elif event.key == pygame.K_F2:
@@ -304,10 +308,32 @@ class Application:
                     if not entry.is_directory and self.state.selected_device:
                         remote = os.path.join(self._filesystem_path, entry.name)
                         local = str(Path.home() / "Downloads" / entry.name)
+                        os.makedirs(str(Path.home() / "Downloads"), exist_ok=True)
                         result = self.adb.pull(self.state.selected_device, remote, local)
                         self.state.extra["filesystem_action"] = (
                             "Downloaded " + entry.name if result.ok else ("Pull failed: " + result.stderr)
                         )
+            elif self._active_panel == "filesystem" and event.key == pygame.K_u:
+                entries = self.state.extra.get("filesystem", [])
+                if entries and 0 <= self._filesystem_index < len(entries):
+                    entry = entries[self._filesystem_index]
+                    if not entry.is_directory and self.state.selected_device:
+                        local = str(Path.home() / "Downloads" / entry.name)
+                        remote = os.path.join(self._filesystem_path, entry.name)
+                        if not os.path.isfile(local):
+                            self.state.extra["filesystem_action"] = (
+                                f"Upload source missing: {local}"
+                            )
+                        else:
+                            result = self.adb.push(
+                                self.state.selected_device,
+                                local,
+                                remote,
+                            )
+                            self.state.extra["filesystem_action"] = (
+                                "Uploaded " + entry.name if result.ok
+                                else ("Push failed: " + result.stderr)
+                            )
             elif self._active_panel == "packages" and event.key == pygame.K_SLASH:
                 self._package_filter = ""
                 self.state.extra["package_filter"] = ""
@@ -394,6 +420,17 @@ class Application:
                 if packages:
                     self._confirmation_package = packages[0].name
                     self.state.extra["package_action"] = f"Confirm force-stop {packages[0].name}? Y/N"
+            elif event.key == pygame.K_l and self._active_panel == "packages":
+                packages = self.state.extra.get("packages", [])
+                if packages and self.state.selected_device:
+                    success, message = package_launch(
+                        self.adb,
+                        self.state.selected_device,
+                        packages[0].name,
+                    )
+                    self.state.extra["package_action"] = (
+                        "Launched: " + message if success else "Launch denied/failed: " + message
+                    )
             if event.key == pygame.K_BACKSPACE and self._active_panel == "terminal":
                 self._terminal_input = self._terminal_input[:-1]
                 changed = True

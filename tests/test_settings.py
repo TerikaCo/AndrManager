@@ -35,3 +35,15 @@ def test_partial_config_is_merged(tmp_path: Path) -> None:
     assert data["application"]["fps_limit"] == 30
     assert data["application"]["vsync"] is True
     assert data["monitoring"]["cpu_interval"] == 1.0
+
+
+def test_custom_shortcuts_are_preserved(tmp_path: Path) -> None:
+    path = tmp_path / "config.json"
+    path.write_text(json.dumps({"shortcuts": {"f1": "terminal", "f9": "device"}}), encoding="utf-8")
+    settings = Settings(path)
+
+    data = settings.load()
+
+    assert data["shortcuts"]["f1"] == "terminal"
+    assert data["shortcuts"]["f9"] == "device"
+    assert data["shortcuts"]["f2"] == "device"

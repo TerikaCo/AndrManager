@@ -33,5 +33,17 @@
   "layout": {
     "minimum_width": 800,
     "minimum_height": 600
+  },
+  "shortcuts": {
+    "f1": "overview",
+    "f2": "device",
+    "f3": "processes",
+    "f4": "terminal",
+    "f5": "mirror",
+    "f6": "filesystem",
+    "f7": "network",
+    "f8": "battery",
+    "f9": "packages",
+    "f10": "settings"
   }
 }

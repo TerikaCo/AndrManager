@@ -25,6 +25,8 @@ Phase 2 and later core modules:
 - Pygame panel shortcuts and live CPU/RAM graphing
 - Process, package, filesystem, thermal, network, battery, and settings views
 - Confirmation-gated package force-stop command support
+- Automatic wireless mDNS and LAN 5555 discovery with no user port entry
+- Wireless pairing form and package/filesystem Pygame controls
 
 Live mirroring is not claimed until the [screen mirroring feasibility report](MIRRORING_FEASIBILITY.md) has been validated on a real Android/Termux/scrcpy environment.
 
@@ -80,6 +82,12 @@ Edit `config.json` to change application, theme, monitoring, mirroring, connecti
 ```sh
 python3 -m pip install pytest
 python3 -m pytest
+```
+
+For an opt-in real-device integration test:
+
+```sh
+ANDROID_DEX_INTEGRATION_SERIAL=<adb-serial> python3 -m pytest tests/test_integration.py -q
 ```
 
 ## Project layout

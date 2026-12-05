@@ -1,6 +1,7 @@
 from __future__ import annotations
 
-import time
+import os
+import re
 from pathlib import Path
 from concurrent.futures import Future
 
@@ -8,12 +9,6 @@ from adb.manager import ADBManager
 from adb.device import collect_device_info
 from monitoring.collector import Collector
 from adb.shell import InteractiveShell
-from adb.packages import list_packages, package_force_stop
-from filesystem.explorer import list_directory
-from monitoring.processes import parse_ps
-from monitoring.thermal import parse_thermal_dump
-from monitoring.storage import parse_df
-from monitoring.history import History
 from adb.packages import list_packages, package_force_stop
 from filesystem.explorer import list_directory
 from monitoring.processes import parse_ps
@@ -55,13 +50,16 @@ class Application:
         self._ram_history = History(300)
         self._confirmation_package: str | None = None
         self.state.extra["scrcpy_available"] = bool(self.environment.scrcpy_path)
-        self._active_panel = "overview"
         self._processes = []
         self._packages = []
         self._filesystem_entries = []
-        self._confirmation_package: str | None = None
-        self._cpu_history = History(300)
-        self._ram_history = History(300)
+        self._filesystem_path = "/sdcard"
+        self._filesystem_index = 0
+        self._package_filter = ""
+        self._pairing_input = ""
+        self._pairing_mode = False
+        self._auto_connect_attempted = False
+        self._last_auto_connect = 0.0
 
     def run(self) -> int:
         self.logger.info(
@@ -142,6 +140,15 @@ class Application:
             if not result.ok:
                 return {"devices": [], "error": result.stderr or "ADB server failed"}
             devices = self.adb.devices()
+            if not any(device.state == "device" for device in devices) and not self._auto_connect_attempted:
+                self._auto_connect_attempted = True
+                successes, failures = self.adb.auto_connect_wireless()
+                if successes:
+                    devices = self.adb.devices()
+                self.state.extra["wireless_auto_result"] = {
+                    "successes": successes,
+                    "failures": failures,
+                }
             connected = next((device for device in devices if device.state == "device"), None)
             if connected is None:
                 return {"devices": devices, "error": None}
@@ -271,6 +278,97 @@ class Application:
                 self._active_panel = "packages"
             elif event.key == pygame.K_F10:
                 self._active_panel = "settings"
+            elif self._active_panel == "filesystem" and event.key == pygame.K_DOWN:
+                entries = self.state.extra.get("filesystem", [])
+                self._filesystem_index = min(self._filesystem_index + 1, max(0, len(entries) - 1))
+                self.state.extra["filesystem_index"] = self._filesystem_index
+            elif self._active_panel == "filesystem" and event.key == pygame.K_UP:
+                self._filesystem_index = max(0, self._filesystem_index - 1)
+                self.state.extra["filesystem_index"] = self._filesystem_index
+            elif self._active_panel == "filesystem" and event.key == pygame.K_BACKSPACE:
+                self._filesystem_path = os.path.dirname(self._filesystem_path.rstrip("/")) or "/"
+                self._filesystem_index = 0
+                self._refresh_filesystem()
+            elif self._active_panel == "filesystem" and event.key == pygame.K_RETURN:
+                entries = self.state.extra.get("filesystem", [])
+                if entries and 0 <= self._filesystem_index < len(entries):
+                    entry = entries[self._filesystem_index]
+                    if entry.is_directory:
+                        self._filesystem_path = os.path.join(self._filesystem_path, entry.name)
+                        self._filesystem_index = 0
+                        self._refresh_filesystem()
+            elif self._active_panel == "filesystem" and event.key == pygame.K_d:
+                entries = self.state.extra.get("filesystem", [])
+                if entries and 0 <= self._filesystem_index < len(entries):
+                    entry = entries[self._filesystem_index]
+                    if not entry.is_directory and self.state.selected_device:
+                        remote = os.path.join(self._filesystem_path, entry.name)
+                        local = str(Path.home() / "Downloads" / entry.name)
+                        result = self.adb.pull(self.state.selected_device, remote, local)
+                        self.state.extra["filesystem_action"] = (
+                            "Downloaded " + entry.name if result.ok else ("Pull failed: " + result.stderr)
+                        )
+            elif self._active_panel == "packages" and event.key == pygame.K_SLASH:
+                self._package_filter = ""
+                self.state.extra["package_filter"] = ""
+            elif self._active_panel == "packages" and event.key == pygame.K_RETURN:
+                packages = self.state.extra.get("packages", [])
+                if packages and self.state.selected_device:
+                    package_name = packages[0].name
+                    result = self.adb.shell(
+                        self.state.selected_device,
+                        ["dumpsys", "package", package_name],
+                        timeout=20,
+                    )
+                    detail_lines = result.stdout.splitlines() if result.ok else [result.stderr or "Package details unavailable"]
+                    details = []
+                    for line in detail_lines:
+                        if any(key in line for key in (
+                            "Package [", "versionName=", "versionCode=", "firstInstallTime=",
+                            "lastUpdateTime=", "granted=", "enabled=",
+                        )):
+                            details.append(line.strip())
+                            if len(details) >= 12:
+                                break
+                    self.state.extra["package_detail"] = (package_name, details or ["N/A"])
+            elif self._active_panel == "packages" and event.unicode and event.key not in (pygame.K_TAB,):
+                if event.mod & pygame.KMOD_CTRL:
+                    pass
+                else:
+                    self._package_filter += event.unicode
+                    if self.state.selected_device:
+                        self._packages = list_packages(
+                            self.adb,
+                            self.state.selected_device,
+                            self._package_filter,
+                        )
+                        self.state.extra["packages"] = self._packages
+                        self.state.extra["package_filter"] = self._package_filter
+            elif self._active_panel == "settings" and event.key == pygame.K_p:
+                self._pairing_mode = True
+                self._pairing_input = ""
+                self.state.extra["pairing_prompt"] = "Enter IP:PAIRING_PORT PAIRING_CODE"
+            elif self._pairing_mode and event.key == pygame.K_RETURN:
+                fields = self._pairing_input.strip().split()
+                if len(fields) == 2 and re.fullmatch(r"[^:]+:\d+", fields[0]):
+                    result = self.adb.pair(fields[0], fields[1])
+                    if result.ok:
+                        self.state.extra["pairing_result"] = "Pairing succeeded. Enter K to auto-connect."
+                    else:
+                        self.state.extra["pairing_result"] = "Pairing failed: " + (result.stderr or result.stdout)
+                else:
+                    self.state.extra["pairing_result"] = "Use IP:PAIRING_PORT PAIRING_CODE"
+                self._pairing_mode = False
+            elif self._pairing_mode and event.key == pygame.K_BACKSPACE:
+                self._pairing_input = self._pairing_input[:-1]
+            elif self._pairing_mode and event.unicode:
+                self._pairing_input += event.unicode
+            elif self._active_panel == "settings" and event.key == pygame.K_k:
+                successes, failures = self.adb.auto_connect_wireless()
+                self.state.extra["wireless_auto_result"] = {
+                    "successes": successes,
+                    "failures": failures,
+                }
             elif event.key == pygame.K_TAB and event.mod & pygame.KMOD_CTRL:
                 devices = self.state.extra.get("devices", [])
                 if len(devices) > 1:
@@ -325,6 +423,7 @@ class Application:
             self.state.extra["terminal_input"] = self._terminal_input
         self.state.extra["active_panel"] = self._active_panel
         self.state.extra["confirmation_package"] = self._confirmation_package
+        self.state.extra["pairing_input"] = self._pairing_input
 
     def _shell_stop_for_selection(self, selected: str) -> None:
         if self._shell:
@@ -333,3 +432,19 @@ class Application:
         self._shell = InteractiveShell(self.adb.require_adb(), selected)
         if not self._shell.start():
             self.state.extra["shell_error"] = "Interactive ADB shell could not start"
+        else:
+            self.state.extra["shell_error"] = None
+
+    def _refresh_filesystem(self) -> None:
+        if not self.state.selected_device:
+            self.state.extra["filesystem_error"] = "No connected device"
+            return
+        entries, error = list_directory(
+            self.adb,
+            self.state.selected_device,
+            self._filesystem_path,
+        )
+        self.state.extra["filesystem"] = entries
+        self.state.extra["filesystem_error"] = error
+        self.state.extra["filesystem_path"] = self._filesystem_path
+        self.state.extra["filesystem_index"] = self._filesystem_index

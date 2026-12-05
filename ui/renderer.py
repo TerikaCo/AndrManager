@@ -231,13 +231,18 @@ class Renderer:
         elif active == "filesystem":
             entries = state.extra.get("filesystem", [])
             error = state.extra.get("filesystem_error")
+            path = state.extra.get("filesystem_path", "/sdcard")
+            self._text(path, (inner.x + 10, y), "small", self.theme.primary)
+            y += 18
             if error:
                 self._text(error, (inner.x + 10, y), "small", self.theme.error)
                 y += 18
-            for entry in entries[:20]:
+            selected_index = state.extra.get("filesystem_index", 0)
+            for index, entry in enumerate(entries[:20]):
                 marker = "/" if entry.is_directory else ""
+                color = self.theme.primary if index == selected_index else self.theme.text
                 self._text(f"{entry.permissions} {entry.size:>8} {entry.name}{marker}",
-                           (inner.x + 10, y), "small", self.theme.text)
+                           (inner.x + 10, y), "small", color)
                 y += 16
 
         elif active == "network":
@@ -273,7 +278,10 @@ class Renderer:
 
         elif active == "packages":
             packages = state.extra.get("packages", [])
-            self._text("Press K to confirm force-stop for the first package", (inner.x + 10, y), "small", self.theme.warning)
+            package_filter = state.extra.get("package_filter", "")
+            self._text("Filter: " + package_filter, (inner.x + 10, y), "small", self.theme.primary)
+            y += 18
+            self._text("Type to filter | Enter details | K force-stop", (inner.x + 10, y), "small", self.theme.warning)
             y += 22
             for package in packages[:20]:
                 self._text(package.name, (inner.x + 10, y), "small", self.theme.text)
@@ -282,6 +290,15 @@ class Renderer:
             if action:
                 y += 8
                 self._text(str(action), (inner.x + 10, y), "small", self.theme.success)
+            detail = state.extra.get("package_detail")
+            if detail:
+                y += 8
+                name, lines = detail
+                self._text("DETAIL: " + name, (inner.x + 10, y), "small", self.theme.primary)
+                y += 16
+                for line in lines[:5]:
+                    self._text(str(line)[:90], (inner.x + 10, y), "small", self.theme.text)
+                    y += 14
 
         elif active == "mirror":
             scrcpy = getattr(state, "scrcpy_available", False)
@@ -299,6 +316,29 @@ class Renderer:
             self._text("Ctrl+Q: Quit", (inner.x + 10, y), "small", self.theme.text)
             y += 18
             self._text("Ctrl+Tab: Next connected device", (inner.x + 10, y), "small", self.theme.text)
+            y += 18
+            self._text("P: Pair wireless device | K: Auto-connect", (inner.x + 10, y), "small", self.theme.primary)
+            y += 18
+            pairing_prompt = state.extra.get("pairing_prompt")
+            if pairing_prompt:
+                self._text(str(pairing_prompt), (inner.x + 10, y), "small", self.theme.warning)
+                y += 18
+                self._text(str(state.extra.get("pairing_input", "")), (inner.x + 10, y), "small", self.theme.text)
+            y += 18
+            pairing_result = state.extra.get("pairing_result")
+            if pairing_result:
+                self._text(str(pairing_result), (inner.x + 10, y), "small", self.theme.success)
+            y += 18
+            auto_result = state.extra.get("wireless_auto_result")
+            if auto_result:
+                successes = auto_result.get("successes", [])
+                failures = auto_result.get("failures", [])
+                self._text(
+                    f"Auto-connect: {len(successes)} connected, {len(failures)} candidates",
+                    (inner.x + 10, y),
+                    "small",
+                    self.theme.success if successes else self.theme.warning,
+                )
 
         elif active == "terminal":
             self._text("ADB shell active in the bottom panel", (inner.x + 10, y), "small", self.theme.text)
